@@ -1,4 +1,5 @@
 import datetime
+import logging
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 import cherrypy
@@ -16,6 +17,8 @@ from girder.models.user import User
 from . import providers
 from .settings import PluginSettings
 
+logger = logging.getLogger(__name__)
+
 
 class OAuth(Resource):
     def __init__(self):
@@ -24,6 +27,67 @@ class OAuth(Resource):
 
         self.route('GET', ('provider',), self.listProviders)
         self.route('GET', (':provider', 'callback'), self.callback)
+
+    @staticmethod
+    def _redirectIsAllowed(redirect, allowed):
+        """
+        Test one redirect target against one allowlist entry.
+
+        Both are compared as parsed URLs rather than as strings, so that
+        ``https://evil.com/?x=https://good.com`` does not pass for an entry of
+        ``https://good.com``, and ``https://good.com.evil.com`` does not pass
+        either. A custom scheme (a native client's ``org.example.app://``)
+        matches on the scheme alone, since the rest of such a URL is the
+        client's own business.
+        """
+        target = urlparse(redirect)
+        entry = urlparse(allowed)
+
+        if target.scheme.lower() != entry.scheme.lower():
+            return False
+
+        if entry.scheme.lower() not in ('http', 'https'):
+            return True
+
+        # Credentials in the target are refused outright: they are a way to
+        # make a hostile host look like an allowed one to a person reading it.
+        if '@' in target.netloc:
+            return False
+        if target.netloc.lower() != entry.netloc.lower():
+            return False
+
+        entryPath = entry.path.rstrip('/')
+        if not entryPath:
+            return True
+        targetPath = target.path.rstrip('/')
+        return targetPath == entryPath or targetPath.startswith(entryPath + '/')
+
+    def _validateRedirect(self, redirect):
+        """
+        Refuse a redirect target that is not on the allowlist.
+
+        The OAuth callback hands the session token it just minted to this URL,
+        so an unvalidated value lets any site walk a user through a genuine
+        login here and collect the resulting credential.
+
+        An empty allowlist allows everything, because that is every existing
+        deployment's configuration and a login that stops working on upgrade
+        gets the protection reverted rather than configured. It warns instead,
+        so the permissive default is discoverable.
+        """
+        allowed = Setting().get(PluginSettings.ALLOWED_REDIRECTS)
+        if not allowed:
+            logger.warning(
+                'OAuth redirect "%s" was not checked: %s is empty, so any redirect target '
+                'is accepted and the token it receives is exposed to it. Set that setting '
+                'to the URL prefixes your clients actually use.',
+                redirect, PluginSettings.ALLOWED_REDIRECTS)
+            return
+
+        if not any(self._redirectIsAllowed(redirect, entry) for entry in allowed):
+            raise RestException(
+                'Redirect "%s" is not allowed. Add its URL prefix to the %s setting.'
+                % (redirect, PluginSettings.ALLOWED_REDIRECTS))
 
     def _createStateToken(self, redirect):
         csrfToken = Token().createToken(days=0.25)
@@ -81,6 +145,7 @@ class OAuth(Resource):
                required=False, dataType='boolean', default=False)
     )
     def listProviders(self, redirect, list):
+        self._validateRedirect(redirect)
         enabledNames = Setting().get(PluginSettings.PROVIDERS_ENABLED)
 
         enabledProviders = [
@@ -129,6 +194,10 @@ class OAuth(Resource):
             raise RestException('Unknown provider "%s".' % providerName)
 
         redirect = self._validateCsrfToken(state)
+        # Checked again here, at the point the token is released: the state
+        # token proves this flow started on this server, not that its
+        # destination is still one we are willing to hand a token to.
+        self._validateRedirect(redirect)
 
         providerObj = provider(cherrypy.url())
         token = providerObj.getToken(code)
