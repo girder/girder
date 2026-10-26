@@ -13,6 +13,7 @@ const { restRequest } = girder.rest;
 const { getCurrentUser } = girder.auth;
 const events = girder.events;
 const { exposePluginConfig } = girder.utilities.PluginUtils;
+const { isHtkStyle } = girder.uiStyle;
 
 exposePluginConfig('local_checkout', 'plugins/local_checkout/config');
 
@@ -46,11 +47,14 @@ wrap(HierarchyWidget, 'render', function (render) {
 
     if (this.parentModel.resourceName === 'folder' &&
             this.parentModel.getAccessLevel() >= AccessType.WRITE) {
-        const editEntry = this.$('.g-folder-actions-menu a.g-edit-folder').parent();
+        const htk = isHtkStyle();
+        const editFolder = this.$('.g-folder-actions-menu a.g-edit-folder');
+        // The htk menu holds its links directly rather than in list items
+        const editEntry = htk ? editFolder : editFolder.parent();
         getSettings().done((settings) => {
             const user = getCurrentUser();
             if (!settings.adminOnly || (user && user.get('admin'))) {
-                editEntry.after(folderActionsTemplate());
+                editEntry.after(folderActionsTemplate({ htk }));
             }
         });
     }

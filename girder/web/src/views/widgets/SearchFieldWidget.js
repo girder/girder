@@ -9,6 +9,7 @@ import View from '@girder/core/views/View';
 import { restRequest } from '@girder/core/rest';
 import events from '@girder/core/events';
 import router from '@girder/core/router';
+import { isHtkStyle } from '@girder/core/uiStyle';
 
 import SearchFieldTemplate from '@girder/core/templates/widgets/searchField.pug';
 import SearchHelpTemplate from '@girder/core/templates/widgets/searchHelp.pug';
@@ -91,6 +92,15 @@ var SearchFieldWidget = View.extend({
 
         'click .g-search-result>a': function (e) {
             this._resultClicked($(e.currentTarget));
+        },
+
+        // The mode button is a link without a target, so a browser won't
+        // click it from the keyboard
+        'keydown .g-search-mode-choose': function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                $(e.currentTarget).popover('toggle');
+            }
         },
 
         'keydown .g-search-field': function (e) {
@@ -237,7 +247,8 @@ var SearchFieldWidget = View.extend({
             placeholder: this.placeholder,
             modes: this.modes,
             currentMode: this.currentMode,
-            localSearchSupported: this.localSearchSupported
+            localSearchSupported: this.localSearchSupported,
+            htk: isHtkStyle()
         }));
 
         this.$('.g-search-options-button').popover({

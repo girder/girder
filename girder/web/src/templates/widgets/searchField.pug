@@ -7,5 +7,6 @@
   .g-search-results.dropdown
     ul.dropdown-menu(role="menu")
   if showOptions
-    a.g-search-mode-choose.btn.btn-sm(title="Search options")
+    //- In the htk style the mode button can be reached with the keyboard
+    a.g-search-mode-choose.btn.btn-sm(title="Search options", tabindex=htk ? "0" : undefined)
       i.icon-down-dir
