@@ -139,6 +139,19 @@ class _TemporaryVolumeBase(BindMountVolume):
             pass
         self._container_path = os.path.join(TEMP_VOLUME_MOUNT_PREFIX, uuid.uuid4().hex)
 
+    def remove(self):
+        """
+        Remove the host directory of this volume.
+
+        :returns: True if the directory is gone.
+        :rtype: bool
+        """
+        from girder_worker.docker import utils
+
+        if self._host_path is None:
+            return True
+        return utils.remove_temp_volume(self._host_path)
+
 
 class TemporaryVolume(_TemporaryVolumeBase, metaclass=_TemporaryVolumeMetaClass):
     """

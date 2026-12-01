@@ -518,3 +518,20 @@ worker runs in a different network context than the web server (for example insi
 Docker), set ``GIRDER_WORKER_API_URL`` on that worker process to override the
 callback URL independently of the scheduling server. See the worker package
 ``README.rst`` for details.
+
+Every ``docker_run`` task gets a default temporary volume, created with
+:py:func:`tempfile.mkdtemp` (so ``TMPDIR`` controls where), whether or not the
+task uses it. When the task finishes, the volume is removed in the background.
+Files written by the container are usually owned by root; the worker can delete
+those directly if they sit at the top of the volume, but not inside directories
+the container created. In that case a helper container runs ``chmod -R a+rwX``
+on the volume before the removal is retried. The helper image defaults to
+``busybox:latest`` and can be changed with the ``GIRDER_WORKER_CLEANUP_IMAGE``
+environment variable; it only needs ``chmod``.
+
+If a volume still cannot be removed (for instance, the helper image cannot be
+pulled, or the container is still writing to it), the removal is retried a few
+times over the following minutes. Whatever is still left is queued and retried
+again each time a later ``docker_run`` task in the same worker process cleans
+up. The queue is held in memory, so volumes left by a worker that was killed
+are not retried after a restart.
