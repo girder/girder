@@ -1,7 +1,6 @@
 import datetime
 import json
 import os
-import shutil
 import socket
 import sys
 import threading
@@ -26,6 +25,43 @@ from girder_worker.docker.transforms import (ContainerStdErr, ContainerStdOut, T
 from girder_worker.utils import _walk_obj
 
 BLACKLISTED_DOCKER_RUN_ARGS = ['tty', 'detach', 'volumes']
+
+# Seconds to wait between attempts to remove a temporary volume that could not
+# be removed, for instance because its container was still writing to it.
+CLEANUP_RETRY_DELAYS = (15, 60, 300)
+
+# Host paths of temporary volumes that could not be removed.  They are retried
+# after the delays above and whenever a later task cleans up.
+_pending_temp_volumes = []
+_pending_temp_volumes_lock = threading.Lock()
+
+
+def _queue_temp_volumes(host_paths):
+    with _pending_temp_volumes_lock:
+        for host_path in host_paths:
+            if host_path not in _pending_temp_volumes:
+                _pending_temp_volumes.append(host_path)
+
+
+def _retry_pending_temp_volumes(exclude=()):
+    """
+    Try once more to remove every queued temporary volume.
+
+    :param exclude: Host paths to leave queued without trying, such as
+        volumes that were just tried.
+    :type exclude: iterable of str
+    :returns: The host paths that are still pending.
+    :rtype: list
+    """
+    with _pending_temp_volumes_lock:
+        host_paths = [path for path in _pending_temp_volumes if path not in exclude]
+        for host_path in host_paths:
+            _pending_temp_volumes.remove(host_path)
+    failed = [host_path for host_path in host_paths
+              if not utils.remove_temp_volume(host_path)]
+    _queue_temp_volumes(failed)
+    with _pending_temp_volumes_lock:
+        return _pending_temp_volumes[:]
 
 
 def _pull_image(image):
@@ -371,23 +407,26 @@ class DockerTask(Task):
     def _cleanup_temp_volumes(self, temp_volumes, default_temp_volume):
         # This runs in a daemon thread, so it must never raise; an unhandled
         # exception here would be reported as an unhandled thread exception.
+        #
+        # The default volume is created for every task, so it is removed
+        # whether or not anything in the task referenced it.
+        volumes = [v for v in list(temp_volumes) + [default_temp_volume]
+                   if v.host_path is not None]
         try:
-            # Set the permission to allow cleanup of temp directories
-            temp_volumes = [v for v in temp_volumes if os.path.exists(v.host_path)]
-            to_chmod = temp_volumes[:]
-            # If our default_temp_volume instance has been transformed then we
-            # know it has been used and we have to clean it up.
-            if default_temp_volume._transformed:
-                to_chmod.append(default_temp_volume)
-                temp_volumes.append(default_temp_volume)
-
-            if len(to_chmod) > 0:
-                utils.chmod_writable([v.host_path for v in to_chmod])
-
-            for v in temp_volumes:
-                shutil.rmtree(v.host_path)
+            failed = [v.host_path for v in volumes if not v.remove()]
+            _queue_temp_volumes(failed)
+            # Retry what earlier tasks left right away; what just failed
+            # gets a moment (e.g., for its container to finish) first.
+            pending = _retry_pending_temp_volumes(exclude=failed)
+            for delay in CLEANUP_RETRY_DELAYS:
+                if not pending:
+                    break
+                time.sleep(delay)
+                pending = _retry_pending_temp_volumes()
+            for host_path in pending:
+                logger.error('Giving up removing temporary volume %s for now', host_path)
         except Exception:
-            logger.exception('Failed to clean up temporary docker volumes')
+            logger.exception('Error cleaning up temporary volumes')
 
 
 def _add_environment_kargs(run_kwargs):
