@@ -1,5 +1,13 @@
 .g-config-breadcrumb-container
 
+.alert.alert-warning
+  | Security Configuration Required:
+  | To prevent session token theft via open redirects, you must configure
+  b  Redirect URL Allowlist
+  |  in the application settings. Set
+  b  oauth.allowed_redirects
+  |  (see Girder documentation) to your authorized domains.
+
 .g-reg-policy-config-container
   p.
     Normally, if the core registration policy is set to closed, OAuth

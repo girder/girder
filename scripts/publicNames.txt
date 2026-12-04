@@ -1294,8 +1294,10 @@ plugins
                 OAuth
                     callback
                     listProviders
+                logger
             settings
                 PluginSettings
+                    ALLOWED_REDIRECTS
                     BITBUCKET_CLIENT_ID
                     BITBUCKET_CLIENT_SECRET
                     BOX_CLIENT_ID

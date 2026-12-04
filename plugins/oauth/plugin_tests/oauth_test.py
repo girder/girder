@@ -63,6 +63,192 @@ class OauthTest(base.TestCase):
         login = ProviderBase._deriveLogin('rocky@phila.pa.us', 'Robert', 'Balboa', 'rocky')
         self.assertEqual(login, 'rocky1')
 
+    def _enableGoogleProvider(self):
+        """
+        Turn on one provider, so that a listing actually mints a state token.
+        """
+        params = {
+            'list': json.dumps([
+                {
+                    'key': PluginSettings.PROVIDERS_ENABLED,
+                    'value': ['google']
+                }, {
+                    'key': PluginSettings.GOOGLE_CLIENT_ID,
+                    'value': 'google_test_client_id'
+                }, {
+                    'key': PluginSettings.GOOGLE_CLIENT_SECRET,
+                    'value': 'google_test_client_secret'
+                }
+            ])
+        }
+        resp = self.request('/system/setting', user=self.adminUser, method='PUT', params=params)
+        self.assertStatusOk(resp)
+
+    def _setAllowedRedirects(self, value):
+        resp = self.request('/system/setting', user=self.adminUser, method='PUT', params={
+            'key': PluginSettings.ALLOWED_REDIRECTS,
+            'value': json.dumps(value)
+        })
+        self.assertStatusOk(resp)
+
+    def _listProviders(self, redirect):
+        return self.request('/oauth/provider', params={
+            'redirect': redirect,
+            'list': True
+        })
+
+    def testAllowedRedirectsValidation(self):
+        """
+        An allowlist entry has to be a string with a scheme and, for http(s),
+        a host: an ambiguous entry is worse than one that fails loudly.
+        """
+        for value in (
+            'https://allowed.example',
+            {'https://allowed.example': True},
+            ['https://allowed.example', 42],
+            ['allowed.example'],
+            ['//allowed.example'],
+            ['https://'],
+            ['https://user:pass@allowed.example'],
+        ):
+            with self.assertRaises(ValidationException):
+                Setting().set(PluginSettings.ALLOWED_REDIRECTS, value)
+
+        # ...and these are all acceptable.
+        for value in (
+            [],
+            ['https://allowed.example'],
+            ['https://allowed.example/auth', 'http://localhost:8080'],
+            ['org.example.app://'],
+        ):
+            Setting().set(PluginSettings.ALLOWED_REDIRECTS, value)
+
+    def testEmptyAllowlistAllowsAnyRedirect(self):
+        """
+        The permissive default: every existing deployment has no value set.
+        """
+        self._enableGoogleProvider()
+        self.assertEqual(Setting().get(PluginSettings.ALLOWED_REDIRECTS), [])
+
+        resp = self._listProviders('https://anywhere.example/whatever')
+
+        self.assertStatusOk(resp)
+        self.assertEqual(len(resp.json), 1)
+
+    def testAllowedRedirectIsAccepted(self):
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['https://allowed.example'])
+
+        for redirect in (
+            'https://allowed.example',
+            'https://allowed.example/',
+            'https://ALLOWED.example/deep/path?query=1#frag',
+        ):
+            resp = self._listProviders(redirect)
+            self.assertStatusOk(resp)
+            self.assertEqual(len(resp.json), 1)
+
+    def testDisallowedRedirectIsRejected(self):
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['https://allowed.example'])
+        tokensBefore = Token().find().collection.count_documents({})
+
+        resp = self._listProviders('https://evil.example/steal')
+
+        self.assertStatus(resp, 400)
+        self.assertIn(PluginSettings.ALLOWED_REDIRECTS, resp.json['message'])
+        # No CSRF token was handed out, so the flow cannot even be started.
+        self.assertEqual(Token().find().collection.count_documents({}), tokensBefore)
+
+    def testRedirectIsMatchedOnTheParsedUrl(self):
+        """
+        The comparison is on scheme, host and path, not on the raw string: an
+        allowed URL appearing anywhere else in the target must not pass.
+        """
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['https://allowed.example'])
+
+        for redirect in (
+            'https://evil.example/?x=https://allowed.example',
+            'https://evil.example/#https://allowed.example',
+            'https://allowed.example.evil.example/',
+            'https://allowed.example@evil.example/',
+            'https://evil.example/https://allowed.example',
+            'http://allowed.example/',
+            'javascript:alert(document.domain)//https://allowed.example',
+        ):
+            resp = self._listProviders(redirect)
+            self.assertStatus(resp, 400)
+
+    def testCredentialsInRedirectAreRejected(self):
+        """
+        ``https://user:pass@host`` is refused even when the host is allowed:
+        it is a way to make a hostile URL read as a friendly one.
+        """
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['https://allowed.example'])
+
+        resp = self._listProviders('https://evil.example:pass@allowed.example/')
+
+        self.assertStatus(resp, 400)
+
+    def testCustomSchemeRedirect(self):
+        """
+        A native client's own scheme, which has no host to speak of.
+        """
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['org.example.app://'])
+
+        for redirect in ('org.example.app://auth', 'org.example.app://auth/callback'):
+            resp = self._listProviders(redirect)
+            self.assertStatusOk(resp)
+
+        for redirect in ('org.example.evil://auth', 'https://allowed.example/'):
+            resp = self._listProviders(redirect)
+            self.assertStatus(resp, 400)
+
+    def testPathScopedRedirect(self):
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['https://allowed.example/auth'])
+
+        for redirect in (
+            'https://allowed.example/auth',
+            'https://allowed.example/auth/',
+            'https://allowed.example/auth/callback?girderToken=x',
+        ):
+            resp = self._listProviders(redirect)
+            self.assertStatusOk(resp)
+
+        for redirect in (
+            'https://allowed.example/other',
+            'https://allowed.example/',
+            'https://allowed.example/authorize',
+        ):
+            resp = self._listProviders(redirect)
+            self.assertStatus(resp, 400)
+
+    def testCallbackRechecksTheAllowlist(self):
+        """
+        A redirect allowed when the flow started, but removed from the
+        allowlist since, is not honored at the point the token is released.
+        """
+        self._enableGoogleProvider()
+        self._setAllowedRedirects(['https://allowed.example'])
+
+        resp = self._listProviders('https://allowed.example/land')
+        self.assertStatusOk(resp)
+        state = urllib.parse.parse_qs(
+            urllib.parse.urlparse(resp.json[0]['url']).query)['state'][0]
+
+        self._setAllowedRedirects(['https://elsewhere.example'])
+        resp = self.request('/oauth/google/callback', params={
+            'state': state,
+            'code': 'unused_auth_code'
+        }, isJson=False)
+
+        self.assertStatus(resp, 400)
+        self.assertNotIn('Location', resp.headers)
+
     def _testSettings(self, providerInfo):
         Setting().set(SettingKey.REGISTRATION_POLICY, 'closed')
         self.accountType = 'new'

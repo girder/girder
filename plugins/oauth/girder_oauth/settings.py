@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from girder.exceptions import ValidationException
 from girder.utility import setting_utilities
 
@@ -5,6 +7,7 @@ from girder.utility import setting_utilities
 class PluginSettings:
     PROVIDERS_ENABLED = 'oauth.providers_enabled'
     IGNORE_REGISTRATION_POLICY = 'oauth.ignore_registration_policy'
+    ALLOWED_REDIRECTS = 'oauth.allowed_redirects'
 
     GOOGLE_CLIENT_ID = 'oauth.google_client_id'
     GOOGLE_CLIENT_SECRET = 'oauth.google_client_secret'
@@ -42,6 +45,11 @@ def _defaultIgnoreRegistrationPolicy():
     return False
 
 
+@setting_utilities.default(PluginSettings.ALLOWED_REDIRECTS)
+def _defaultAllowedRedirects():
+    return []
+
+
 @setting_utilities.default({
     PluginSettings.GOOGLE_CLIENT_ID,
     PluginSettings.GLOBUS_CLIENT_ID,
@@ -75,6 +83,36 @@ def _validateProvidersEnabled(doc):
 def _validateIgnoreRegistrationPolicy(doc):
     if not isinstance(doc['value'], bool):
         raise ValidationException('Ignore registration policy setting must be boolean.', 'value')
+
+
+@setting_utilities.validator(PluginSettings.ALLOWED_REDIRECTS)
+def _validateAllowedRedirects(doc):
+    """
+    Validate the list of prefixes an OAuth login may redirect back to.
+
+    Each entry is either an absolute ``http(s)://host[/path]`` prefix or a
+    custom scheme such as ``org.example.app://`` for a native client. A bare
+    host is rejected rather than guessed at: an ambiguous entry in an
+    allowlist is worse than one that fails loudly when it is set.
+    """
+    value = doc['value']
+    if not isinstance(value, (list, tuple)):
+        raise ValidationException('Allowed redirects must be a list.', 'value')
+
+    for entry in value:
+        if not isinstance(entry, str):
+            raise ValidationException('Each allowed redirect must be a string.', 'value')
+        parsed = urlparse(entry)
+        if not parsed.scheme:
+            raise ValidationException(
+                'Allowed redirect "%s" must include a scheme, e.g. '
+                'https://example.com/path or org.example.app://.' % entry, 'value')
+        if parsed.scheme in ('http', 'https') and not parsed.netloc:
+            raise ValidationException(
+                'Allowed redirect "%s" must include a host.' % entry, 'value')
+        if '@' in parsed.netloc:
+            raise ValidationException(
+                'Allowed redirect "%s" must not contain credentials.' % entry, 'value')
 
 
 @setting_utilities.validator({
