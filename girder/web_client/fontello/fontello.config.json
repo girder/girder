@@ -2437,6 +2437,20 @@
       "search": [
         "cilogon"
       ]
+    },
+    {
+      "uid": "bc9f5939640042d7826fb17aa2810d74",
+      "css": "exclusive-groups",
+      "code": 59788,
+      "src": "custom_icons",
+      "selected": true,
+      "svg": {
+        "path": "M237 768L258 619L8 567L55 48L639 119L617 294L811 303L997 674L651 975ZM169 125L105 189L97 275L239 133ZM421 285L537 169L467 161L346 282ZM562 232L505 289L554 291ZM318 143L88 372L81 459L388 151ZM360 345L305 732L641 900L920 659L772 364ZM169 536L287 419L300 328L105 523ZM243 552L267 557L272 522Z",
+        "width": 1000
+      },
+      "search": [
+        "exclusive-groups"
+      ]
     }
   ]
 }
