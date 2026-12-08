@@ -77,7 +77,32 @@ class User(Resource):
         .responseClass('User')
     )
     def getMe(self):
-        return self.getCurrentUser()
+        user = self.getCurrentUser()
+        if user:
+            self._syncAuthTokenCookie(self.getCurrentToken())
+        return user
+
+    def _syncAuthTokenCookie(self, token):
+        """
+        The web client authenticates with a token header, but links the browser follows
+        directly (e.g. downloads) can only send the cookie. If the cookie has drifted from
+        the header token (another login in the same browser replaced it, or it was
+        cleared), those requests run as a different user or anonymously. The client calls
+        this endpoint on every page load, so re-send the cookie here to bring it back in
+        line with the header token.
+        """
+        headerToken = cherrypy.request.headers.get('Girder-Token')
+        if not headerToken or token is None or headerToken != str(token['_id']):
+            return
+        # Only mirror interactive sessions, never API key or restricted-scope tokens
+        if token.get('apiKeyId') or not Token().hasScope(token, TokenScope.USER_AUTH):
+            return
+        cookie = cherrypy.request.cookie.get('girderToken')
+        if cookie is not None and cookie.value == headerToken:
+            return
+
+        remaining = token['expires'] - datetime.datetime.now(datetime.timezone.utc)
+        self.sendAuthTokenCookie(token=token, days=remaining.total_seconds() / 86400)
 
     @access.public
     @autoDescribeRoute(
