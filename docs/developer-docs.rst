@@ -12,5 +12,6 @@ Developer Documentation
    developer-cookbook
    python-client
    security
+   handling-security-reports
    build-docs
    migration-guide
