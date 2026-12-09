@@ -27,7 +27,7 @@ def _passwordLogin(server, user):
     return server.request('/user/authentication', basicAuth='%s:password' % user['login'])
 
 
-def testTemporaryAccessEnabledUser(server, user, email_stdout):
+def testTemporaryAccessEnabledUser(server, user, smtp):
     token = _requestTemporaryToken(server, user)
     resp = _exchangeTemporaryToken(server, user, token)
     assertStatusOk(resp)
@@ -40,7 +40,7 @@ def testTemporaryAccessEnabledUser(server, user, email_stdout):
     assert resp.json['login'] == user['login']
 
 
-def testTemporaryAccessDisabledUser(server, user, email_stdout):
+def testTemporaryAccessDisabledUser(server, user, smtp):
     user['status'] = 'disabled'
     user = User().save(user)
     resp = _passwordLogin(server, user)
@@ -63,7 +63,7 @@ def testTemporaryAccessDisabledUser(server, user, email_stdout):
     assertStatusOk(resp)
 
 
-def testTemporaryAccessPendingUser(server, admin, email_stdout):
+def testTemporaryAccessPendingUser(server, admin, smtp):
     Setting().set(SettingKey.REGISTRATION_POLICY, 'approve')
     user = User().createUser(
         email='pending@girder.test', login='pending', firstName='Pending',
@@ -88,7 +88,7 @@ def testTemporaryAccessPendingUser(server, admin, email_stdout):
 
 
 @pytest.mark.parametrize('emailVerification', ['optional', 'required'])
-def testTemporaryAccessUnverifiedEmail(server, admin, email_stdout, emailVerification):
+def testTemporaryAccessUnverifiedEmail(server, admin, smtp, emailVerification):
     Setting().set(SettingKey.EMAIL_VERIFICATION, emailVerification)
     user = User().createUser(
         email='unverified@girder.test', login='unverified', firstName='Unverified',
