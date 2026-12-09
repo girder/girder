@@ -76,6 +76,8 @@ def testAuthenticatedRestRequestLogging(server, admin, freshLog):
     ({'\x00': 'bar'}, {'%00': 'bar'}),
     ({'fo.o': 'bar'}, {'fo%2Eo': 'bar'}),
     ({'fo$o': 'bar'}, {'fo%24o': 'bar'}),
+    ({'key': 'k', 'password': 'secret'}, {'key': 'k', 'password': '***'}),
+    ({'next': 'https://h/cb?token=t'}, {'next': '***'}),
 ])
 @pytest.mark.plugin('audit_logs')
 def testDangerousParamsRestRequestLogging(server, admin, freshLog, requestParams, logParams):
@@ -85,6 +87,20 @@ def testDangerousParamsRestRequestLogging(server, admin, freshLog, requestParams
     assert records.count() == 1
     details = records[0]['details']
     assert details['params'] == logParams
+
+
+@pytest.mark.plugin('audit_logs')
+def testPasswordChangeLogging(server, admin, freshLog):
+    resp = server.request('/user/password', method='PUT', user=admin,
+                          params={'old': 'password', 'new': 'n3wS3cret!'})
+    # Declared params are consumed by autoDescribeRoute and never reach the
+    # audit log; redaction covers any that would.
+    assert resp.output_status.startswith(b'200')
+
+    records = list(Record().find({'type': 'rest.request'}))
+    assert len(records) == 1
+    assert records[0]['details']['route'] == ['user', 'password']
+    assert 'n3wS3cret!' not in str(records[0])
 
 
 @pytest.mark.plugin('audit_logs')

@@ -62,6 +62,34 @@ And under the containing ``server`` block, make sure to add the following rule:
         client_max_body_size 500M;
     }
 
+.. _access-logging:
+
+Access logging
+--------------
+
+Girder writes one line per HTTP request to the ``girder.access`` Python logger, in the
+combined log format. With the default configuration these lines go to standard output at the
+``INFO`` level (see ``LOGLEVEL``); attach your own handler to ``girder.access`` to send them
+elsewhere. CherryPy's own access log is turned off, so configuration that collected
+``cherrypy.access`` lines should be pointed at ``girder.access`` instead.
+
+The fields worth knowing about are:
+
+* **Client address**: the address the ASGI server reports. Behind a reverse proxy, configure the
+  server to trust the proxy's forwarding headers (for ``uvicorn``, ``--forwarded-allow-ips``) so
+  this is the real client rather than the proxy.
+* **User**: the id of the Girder user who made the request. This is the last user the request
+  authenticated as; failing that, the owner of the request's token, even if the token lacks the
+  scope the endpoint needs; failing that, ``-``. A request to a public endpoint that never reads
+  its token is logged as ``-``.
+* **Request line and Referer**: the values of parameters that hold secrets, such as tokens,
+  passwords and API keys, are replaced with ``***``. Plugins can register their own; see
+  :ref:`plugin-sensitive-params`.
+
+Keep your ASGI server's own access log turned off (for ``uvicorn``, ``--no-access-log``), since
+it records query strings without masking them. ``girder serve`` hides it by running ``uvicorn``
+at the ``warning`` log level.
+
 Alternate Root URL
 ------------------
 

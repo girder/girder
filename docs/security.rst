@@ -113,6 +113,8 @@ database is stored as well as always connecting to Mongo using authenticated
 access. The volume containing any on-disk assetstores should also be encrypted
 to provide encryption of data at rest. We also recommend using a tool such as
 logrotate to enable the audit of Girder logs in the event of a data breach.
+Girder's access log records which user made each request and masks secrets
+passed in URLs, so it is safe to keep; see :ref:`access-logging`.
 Finally, we recommend a regular (and regularly tested) backup of the Girder
 database, configuration, and assetstores. Disaster recovery is an important
 part of any security plan.

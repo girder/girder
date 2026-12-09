@@ -344,6 +344,46 @@ from the mount location.
 
 The endpoints are now mounted at meow/cat/
 
+.. _plugin-sensitive-params:
+
+Keeping secrets out of the logs
+*******************************
+
+Girder's access log records the full query string of every request, and the
+``audit_logs`` plugin records request parameters. Before writing either, Girder
+masks the values of parameters that hold secrets, using two tables in
+``girder.api.access_log``:
+
+* ``SENSITIVE_PARAMS``: names that are secret on every route, such as ``token``,
+  ``password`` and ``secret``.
+* ``ROUTE_SENSITIVE_PARAMS``: names that are secret only on some routes, keyed by
+  a regular expression matched against the end of the request path. For example,
+  ``key`` is masked on ``/api_key/token`` but not on ``/system/setting``, where it
+  names a setting.
+
+Names are compared case-insensitively. A value that is a URL whose query string
+holds a sensitive parameter, such as ``next=https://host/cb?token=abc``, is masked
+as a whole.
+
+If your plugin adds a route that receives a secret under a name not covered by
+these tables, register it in your plugin's ``load`` method. Prefer a route-specific
+entry for generic names like ``key`` or ``code``, so they stay readable elsewhere:
+
+.. code-block:: python
+
+    from girder.api import access_log
+    from girder.plugin import GirderPlugin
+
+    class ReviewPlugin(GirderPlugin):
+        def load(self, info):
+            info['apiRoot'].review = Review()
+            # POST /review/session exchanges an access key for a token.
+            access_log.ROUTE_SENSITIVE_PARAMS[r'/review/session'] = {'key'}
+
+Register the name even if your route declares it with ``autoDescribeRoute``. A
+declared parameter is removed from the parameters the audit log sees, but a
+client may still send it in the query string, which the access log records as is.
+
 
 Adding a new model type in your plugin
 **************************************

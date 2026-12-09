@@ -20,6 +20,7 @@ import pymongo.command_cursor
 from dogpile.cache.util import kwarg_function_key_generator
 
 from girder import auditLogger, events
+from girder.api.access_log import setRequestToken, setRequestUser
 from girder.constants import ServerMode, SortDir, TokenScope
 from girder.exceptions import AccessException, GirderException, RestException, ValidationException
 from girder.models.setting import Setting
@@ -163,7 +164,9 @@ def getCurrentToken(allowCookie=None):
     if not tokenStr:
         return None
 
-    return Token().load(tokenStr, force=True, objectId=False)
+    token = Token().load(tokenStr, force=True, objectId=False)
+    setRequestToken(token)
+    return token
 
 
 def getCurrentUser(returnToken=False):
@@ -183,6 +186,7 @@ def getCurrentUser(returnToken=False):
 
     event = events.trigger('auth.user.get')
     if event.defaultPrevented and len(event.responses) > 0:
+        setRequestUser(event.responses[0])
         return event.responses[0]
 
     token = getCurrentToken()
@@ -219,6 +223,7 @@ def setCurrentUser(user):
     :type user: dict or None
     """
     cherrypy.request.girderUser = user
+    setRequestUser(user)
 
 
 def setContentDisposition(filename, disposition='attachment', setHeader=True):
