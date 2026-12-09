@@ -21,7 +21,8 @@ import ResetPasswordView from '@girder/core/views/layout/ResetPasswordView';
 import router from '@girder/core/router';
 import UserModel from '@girder/core/models/UserModel';
 import View from '@girder/core/views/View';
-import { fetchCurrentUser, setCurrentUser, getCurrentUser } from '@girder/core/auth';
+import { fetchCurrentUser, setCurrentUser, getCurrentUser, getCurrentToken } from '@girder/core/auth';
+import { restRequest } from '@girder/core/rest';
 import { Layout } from '@girder/core/constants';
 import { splitRoute } from '@girder/core/misc';
 
@@ -49,6 +50,11 @@ var App = View.extend({
         this.enablePasswordLogin = _.has(settings, 'enablePasswordLogin') ? settings.enablePasswordLogin : true;
         this.downloadShown = settings.showDownload || 'all';
 
+        // Bind once so the listeners can be removed again.
+        this._onVisibilityRefresh = _.bind(this._onVisibilityRefresh, this);
+        this._onFocusRefresh = _.bind(this._onFocusRefresh, this);
+        this._focusRefreshRequest = null;
+
         if (settings.start === undefined || settings.start) {
             this.start();
         }
@@ -60,6 +66,9 @@ var App = View.extend({
      * @param {bool} [settings.fetch=true] Fetch the current user modal
      * @param {bool} [settings.render=true] Render the layout after starting
      * @param {bool} [settings.history=true] Start backbone's history api
+     * @param {bool} [settings.refreshOnFocus=true] Re-fetch the current user
+     *   whenever this tab or window regains focus, so that the server can
+     *   repair the authentication cookie if another instance replaced it
      * @returns {$.Deferred} A promise-like object that resolves when the app is ready
      */
     start: function (settings) {
@@ -73,7 +82,8 @@ var App = View.extend({
         settings = _.defaults(settings || {}, {
             fetch: true,
             render: true,
-            history: true
+            history: true,
+            refreshOnFocus: true
         });
 
         // define a function to be run after fetching the user model
@@ -109,7 +119,50 @@ var App = View.extend({
         }
 
         this.bindGirderEvents();
+        if (settings.refreshOnFocus) {
+            this.bindFocusRefresh();
+        }
         return promise;
+    },
+
+    /**
+     * Re-fetch the current user whenever this tab or window regains focus.
+     */
+    bindFocusRefresh: function () {
+        this.unbindFocusRefresh();
+        window.addEventListener('focus', this._onFocusRefresh);
+        document.addEventListener('visibilitychange', this._onVisibilityRefresh);
+    },
+
+    unbindFocusRefresh: function () {
+        window.removeEventListener('focus', this._onFocusRefresh);
+        document.removeEventListener('visibilitychange', this._onVisibilityRefresh);
+    },
+
+    _onVisibilityRefresh: function () {
+        if (document.visibilityState === 'visible') {
+            this._onFocusRefresh();
+        }
+    },
+
+    _onFocusRefresh: function () {
+        // A tab switch fires both visibilitychange and focus back to back, so
+        // skip while a request is already outstanding.
+        if (this._focusRefreshRequest || !getCurrentUser() || !getCurrentToken()) {
+            return;
+        }
+        this._focusRefreshRequest = restRequest({
+            method: 'GET',
+            url: '/user/me',
+            error: null
+        }).always(() => {
+            this._focusRefreshRequest = null;
+        });
+    },
+
+    destroy: function () {
+        this.unbindFocusRefresh();
+        View.prototype.destroy.call(this);
     },
 
     /**
