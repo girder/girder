@@ -1207,6 +1207,34 @@ class Resource:
 
         return token
 
+    def syncAuthTokenCookie(self, token):
+        """
+        Re-send the authentication cookie if it has drifted from the token that
+        authenticated the current request.
+
+        Clients such as the web client authenticate with the ``Girder-Token``
+        header, but requests the browser makes directly (e.g. following a
+        download link) can only send the cookie. If the cookie no longer
+        matches the header token (e.g., another login in the same browser)
+        those requests run as a different user or anonymously.  This sends the
+        cookie again.
+
+        :param token: The token that authenticated the current request.
+        :type token: dict or None
+        """
+        headerToken = cherrypy.request.headers.get('Girder-Token')
+        if not headerToken or token is None or headerToken != str(token['_id']):
+            return
+        # Only mirror interactive sessions, never API key or restricted-scope
+        # tokens
+        if token.get('apiKeyId') or not Token().hasScope(token, TokenScope.USER_AUTH):
+            return
+        cookie = cherrypy.request.cookie.get('girderToken')
+        if cookie is not None and cookie.value == headerToken:
+            return
+        remaining = token['expires'] - datetime.datetime.now(datetime.timezone.utc)
+        self.sendAuthTokenCookie(token=token, days=remaining.total_seconds() / 86400)
+
     def deleteAuthTokenCookie(self):
         """
         Helper method to kill the authentication cookie
