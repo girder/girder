@@ -155,6 +155,7 @@ girder
                 route
                 sendAuthTokenCookie
                 setRawResponse
+                syncAuthTokenCookie
             boundHandler
             disableAuditLog
             endpoint
