@@ -90,6 +90,11 @@ Keep your ASGI server's own access log turned off (for ``uvicorn``, ``--no-acces
 it records query strings without masking them. ``girder serve`` hides it by running ``uvicorn``
 at the ``warning`` log level.
 
+WebSocket connections to ``/notifications/me`` are not in Girder's access log. ``uvicorn``
+logs their handshakes to its ``uvicorn.error`` logger at the ``INFO`` level instead, whatever
+its access log setting; Girder masks the token in those lines. Other ASGI servers may log the
+handshake without masking it, so check their logs before deploying behind one.
+
 Alternate Root URL
 ------------------
 

@@ -117,6 +117,22 @@ def redactUrl(url):
     return parts._replace(query=redactQueryString(parts.query, parts.path)).geturl()
 
 
+class WebSocketLogFilter(logging.Filter):
+    """
+    Mask secrets in the lines uvicorn logs for WebSocket handshakes, such as
+    ``'%s - "WebSocket %s" [accepted]'``, whose second argument is the request
+    path with its query string. Uvicorn writes these to ``uvicorn.error``
+    rather than its access log, so turning the access log off does not hide
+    them, and the notification socket takes the user's token in the query.
+    """
+
+    def filter(self, record):
+        args = record.args
+        if '"WebSocket %s"' in str(record.msg) and isinstance(args, tuple) and len(args) >= 2:
+            record.args = (args[0], redactUrl(str(args[1]))) + args[2:]
+        return True
+
+
 def setRequestUser(user):
     """
     Record the user of the current request for the access log. A later call

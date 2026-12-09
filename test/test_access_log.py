@@ -151,6 +151,46 @@ def testAccessLogDoesNotRunAuthHandlers(accessLog, user):
     assert ' - - [' in line
 
 
-def testAccessLogSilencesCherryPy(accessLog, caplog):
-    accessLog('/api/v1/system/version')
-    assert not [r for r in caplog.records if r.name.startswith('cherrypy.access')]
+def testAccessLogSilencesCherryPy(accessLog):
+    # caplog also captures from loggers that do not propagate, so check what
+    # reaches the root logger with a handler of our own.
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    logging.getLogger().addHandler(handler)
+    try:
+        accessLog('/api/v1/system/version')
+    finally:
+        logging.getLogger().removeHandler(handler)
+    assert not [r for r in records if r.name.startswith('cherrypy.access')]
+
+
+@pytest.mark.parametrize('msg,args,expected', [
+    ('%s - "WebSocket %s" [accepted]', ('10.0.0.1:1', '/notifications/me?token=abc'),
+     '10.0.0.1:1 - "WebSocket /notifications/me?token=***" [accepted]'),
+    ('%s - "WebSocket %s" %d', ('10.0.0.1:1', '/notifications/me?token=abc', 500),
+     '10.0.0.1:1 - "WebSocket /notifications/me?token=***" 500'),
+    ('%s - "WebSocket %s" 403', ('10.0.0.1:1', '/notifications/me'),
+     '10.0.0.1:1 - "WebSocket /notifications/me" 403'),
+    ('Started server process [%d]', (1,), 'Started server process [1]'),
+])
+def testWebSocketLogFilter(msg, args, expected):
+    record = logging.LogRecord('uvicorn.error', logging.INFO, __file__, 1, msg, args, None)
+    assert access_log.WebSocketLogFilter().filter(record)
+    assert record.getMessage() == expected
+
+
+@pytest.mark.asyncio
+async def testWebSocketHandshakeLogMasksToken(asgiBoundServer, caplog):
+    import websockets
+
+    url = f'ws://127.0.0.1:{asgiBoundServer.boundPort}/notifications/me?token=s3cretToken'
+    with caplog.at_level(logging.INFO, logger='uvicorn.error'):
+        # The token is invalid, so the handshake is rejected and logged.
+        with pytest.raises(websockets.exceptions.InvalidStatus):
+            async with websockets.connect(url):
+                pass
+    lines = [r.getMessage() for r in caplog.records if 'WebSocket' in r.getMessage()]
+    assert len(lines) == 1
+    assert lines[0].endswith(' - "WebSocket /notifications/me?token=***" 403')
+    assert 's3cretToken' not in caplog.text
