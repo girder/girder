@@ -77,7 +77,12 @@ class User(Resource):
         .responseClass('User')
     )
     def getMe(self):
-        return self.getCurrentUser()
+        user, token = self.getCurrentUser(returnToken=True)
+        if user:
+            # The web client calls this endpoint on every page load, so use it
+            # to repair a girderToken cookie that has drifted from the header token.
+            self.syncAuthTokenCookie(token)
+        return user
 
     @access.public
     @autoDescribeRoute(
