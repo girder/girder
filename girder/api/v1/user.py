@@ -328,6 +328,7 @@ class User(Resource):
         .modelParam('id', 'The user ID to check.', model=UserModel, force=True)
         .param('token', 'The token to check.', paramType='formData')
         .errorResponse('The token does not grant temporary access to the specified user.', 401)
+        .errorResponse('The account is disabled or is not yet allowed to log in.', 401)
     )
     def checkTemporaryPassword(self, user, token):
         token = Token().load(
@@ -338,6 +339,10 @@ class User(Resource):
 
         if token.get('userId') != user['_id'] or delta <= 0 or not hasScope:
             raise AccessException('The token does not grant temporary access to this user.')
+
+        # Apply the same account policy checks as a password login, so that
+        # disabled or not-yet-approved accounts cannot obtain a session here.
+        self._model.verifyLogin(user)
 
         # Temp auth is verified, send an actual auth token now. We keep the
         # temp token around since it can still be used on a subsequent request
