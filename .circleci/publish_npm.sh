@@ -8,6 +8,10 @@ set -e
 # A package whose "latest" dist-tag is on a newer major version than this
 # release is published under a "latest-<major>" dist-tag instead, so that this
 # maintenance release doesn't replace it.
+# A package whose version is already on the registry is skipped, so that a
+# publish run that failed part way (for instance, because of a trusted
+# publishing configuration problem) can be rerun once the problem is fixed
+# without failing on the packages that did get published.
 
 dry_run=()
 if [[ "$1" == "--dry-run" ]]; then
@@ -43,6 +47,7 @@ pack_root=$(mktemp -d)
 trap 'rm -rf "$pack_root"' EXIT
 tarballs=()
 dist_tags=()
+package_specs=()
 for directory in "${PUBLISHED_NPM_PACKAGES[@]}"; do
   pushd "$directory"
   npm version --allow-same-version --no-git-tag-version "$GIT_VERSION"
@@ -58,6 +63,8 @@ for directory in "${PUBLISHED_NPM_PACKAGES[@]}"; do
   node "$script_dir/check_npm_package.js" "${tarball[0]}"
   tarballs+=("${tarball[0]}")
   package_name=$(node -p 'require("./package.json").name')
+  package_version=$(node -p 'require("./package.json").version')
+  package_specs+=("$package_name@$package_version")
   latest_version=$(npm view "$package_name" dist-tags.latest 2>/dev/null || true)
   if [[ -n "$latest_version" && "${latest_version%%.*}" -gt "$RELEASE_MAJOR" ]]; then
     dist_tags+=("latest-$RELEASE_MAJOR")
@@ -69,6 +76,13 @@ done
 
 for i in "${!tarballs[@]}"; do
   tarball=${tarballs[$i]}
+  package_spec=${package_specs[$i]}
+  # npm view prints the version when it is on the registry and fails with a
+  # 404 when it is not
+  if [[ -n "$(npm view "$package_spec" version 2>/dev/null || true)" ]]; then
+    echo "Skipping $package_spec: already published"
+    continue
+  fi
   if [[ ${#dry_run[@]} -eq 0 ]]; then
     # OIDC tokens are short-lived, so fetch a fresh one for each publish
     export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
