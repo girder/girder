@@ -7,6 +7,7 @@ import cherrypy
 import mako
 
 from girder import __version__, constants
+from girder.api import access_log
 from girder.constants import ServerMode
 from girder.utility import config
 from girder.utility._cache import _setupCache
@@ -64,11 +65,13 @@ def create_app(mode: str) -> dict:
     logging.basicConfig(stream=sys.stdout, level=os.environ.get('LOGLEVEL', 'INFO'))
 
     logger.info('Running in mode: %s', curConfig['server']['mode'])
+    cherrypy.tools.girderAccessLog = access_log.recordRequestTool
     cherrypy.config.update({
         'log.screen': False,
         'log.access_file': '',
         'log.error_file': '',
         'engine.autoreload.on': curConfig['server']['mode'] == ServerMode.DEVELOPMENT,
+        'tools.girderAccessLog.on': True,
     })
     # girder.api.access_log writes the access log instead; CherryPy's would
     # repeat each line with the query string unmasked.

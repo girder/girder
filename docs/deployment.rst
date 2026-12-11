@@ -75,12 +75,10 @@ elsewhere. CherryPy's own access log is turned off, so configuration that collec
 
 The fields worth knowing about are:
 
-* **Client address**: the address the ASGI server reports. Behind a reverse proxy, configure the
-  server to trust the proxy's forwarding headers (for ``uvicorn``, ``--forwarded-allow-ips``) so
-  this is the real client rather than the proxy. Note that this differs from the ``ip`` the
-  ``audit_logs`` plugin records, which Girder takes from the ``X-Forwarded-For`` header whenever
-  one is present, so the two logs can disagree about a request until the ASGI server is told
-  which proxies to trust.
+* **Client address**: the same address the ``audit_logs`` plugin records: the first address in
+  the ``X-Forwarded-For`` header when the request has one, otherwise the address the ASGI server
+  reports. Make sure a reverse proxy in front of Girder sets this header, and that nothing can
+  reach Girder except through the proxy, since Girder trusts the header from any connection.
 * **User**: the id of the Girder user who made the request. This is the last user the request
   authenticated as; failing that, the owner of the request's token, even if the token lacks the
   scope the endpoint needs; failing that, ``-``. A request to a public endpoint that never reads

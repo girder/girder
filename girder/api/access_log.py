@@ -164,6 +164,21 @@ def _setRecordField(field, value):
         record[field] = None if value is None else str(value)
 
 
+def _recordRequest():
+    """
+    Record the client address of the current request for the access log.
+    This runs as an ``on_end_request`` hook, while ``cherrypy.request`` is
+    still the request, so it sees ``request.remote.ip`` as rewritten from
+    ``X-Forwarded-For`` by the proxy tool; the access log and the audit log
+    therefore name the same client.
+    """
+    _setRecordField('remoteAddr', cherrypy.request.remote.ip or None)
+
+
+# Registered as cherrypy.tools.girderAccessLog by create_app.
+recordRequestTool = cherrypy.Tool('on_end_request', _recordRequest)
+
+
 def _quote(value):
     return '"%s"' % str(value).replace('\\', '\\\\').replace('"', '\\"')
 
@@ -184,7 +199,7 @@ def formatAccessLine(environ, status, size, now=None):
     requestLine = '%s %s %s' % (
         environ.get('REQUEST_METHOD', '-'), target, environ.get('SERVER_PROTOCOL', '-'))
     return '%s - %s [%s] %s %s %s %s %s' % (
-        environ.get('REMOTE_ADDR', '-'),
+        record.get('remoteAddr') or environ.get('REMOTE_ADDR', '-'),
         record.get('userId') or record.get('tokenUserId') or '-',
         now.strftime('%d/%b/%Y:%H:%M:%S %z'),
         _quote(requestLine),

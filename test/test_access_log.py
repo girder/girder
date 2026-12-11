@@ -77,7 +77,7 @@ def accessLog(server, caplog):
     app = AccessLogMiddleware(cherrypy.tree)
 
     def request(path, query='', headers=None):
-        environ = {'PATH_INFO': path, 'QUERY_STRING': query}
+        environ = {'PATH_INFO': path, 'QUERY_STRING': query, 'REMOTE_ADDR': '127.0.0.1'}
         environ.update(headers or {})
         wsgiref.util.setup_testing_defaults(environ)
         status = []
@@ -118,7 +118,13 @@ def testAccessLogRecordsUserId(accessLog, user):
 
 def testAccessLogAnonymous(accessLog):
     _, line = accessLog('/api/v1/system/version')
-    assert ' - - [' in line
+    assert line.startswith('127.0.0.1 - - [')
+
+
+def testAccessLogUsesForwardedAddress(accessLog):
+    _, line = accessLog('/api/v1/system/version',
+                        headers={'HTTP_X_FORWARDED_FOR': '203.0.113.9, 10.0.0.1'})
+    assert line.startswith('203.0.113.9 - - [')
 
 
 def testAccessLogRecordsUserOfScopedToken(accessLog, user):

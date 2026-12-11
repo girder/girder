@@ -92,6 +92,7 @@ girder
                 filter
             formatAccessLine
             logger
+            recordRequestTool
             redactParams
             redactQueryString
             redactUrl
