@@ -82,6 +82,22 @@ girder
             public
             token
             user
+        access_log
+            AccessLogMiddleware
+            ENVIRON_KEY
+            REDACTED
+            ROUTE_SENSITIVE_PARAMS
+            SENSITIVE_PARAMS
+            WebSocketLogFilter
+                filter
+            formatAccessLine
+            logger
+            recordRequestTool
+            redactParams
+            redactQueryString
+            redactUrl
+            setRequestToken
+            setRequestUser
         api_main
             ApiDocs
                 GET

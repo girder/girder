@@ -5,6 +5,7 @@ import urllib.parse
 import cherrypy
 
 from girder import auditLogger
+from girder.api.access_log import redactParams
 from girder.api.rest import getCurrentUser
 from girder.constants import SortDir
 from girder.models.model_base import Model
@@ -29,6 +30,8 @@ class _AuditLogDatabaseHandler(logging.Handler):
         user = getCurrentUser()
 
         if record.msg == 'rest.request':
+            params = redactParams(
+                record.details['params'], '/' + '/'.join(map(str, record.details['route'])))
             # Some characters may not be stored as MongoDB Object keys
             # https://docs.mongodb.com/manual/core/document/#field-names
             # RFC3986 technically allows such characters to be encoded in the query string, and
@@ -38,7 +41,7 @@ class _AuditLogDatabaseHandler(logging.Handler):
             record.details['params'] = {
                 # 'urllib.parse.quote' alone doesn't replace '.'
                 urllib.parse.quote(paramKey, safe='').replace('.', '%2E'): paramValue
-                for paramKey, paramValue in record.details['params'].items()
+                for paramKey, paramValue in params.items()
             }
         Record().save({
             'type': record.msg,

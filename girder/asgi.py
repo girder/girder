@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from starlette.applications import Starlette
 from starlette.routing import Mount, WebSocketRoute
 
+from girder.api.access_log import WebSocketLogFilter
 from girder.notification import UserNotificationsSocket
 from girder.wsgi import app as wsgi_app
 
@@ -166,6 +167,10 @@ class _WSGIBridge:
             await loop.run_in_executor(None, thread.join)
         if error:
             raise error[0]
+
+
+# Uvicorn logs each WebSocket handshake, query string and all, to this logger.
+logging.getLogger('uvicorn.error').addFilter(WebSocketLogFilter())
 
 
 @asynccontextmanager

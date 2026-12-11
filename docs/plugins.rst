@@ -12,6 +12,11 @@ Audit Logging
 -------------
 `PyPI package <https://pypi.org/project/girder-audit-logs/>`__: ``girder-audit-logs``
 
+This plugin records REST requests, file downloads and document creation in the
+``audit_log_record`` collection. The values of request parameters that hold secrets are
+masked before they are stored, using the same rules as the access log; see
+:ref:`plugin-sensitive-params`.
+
 
 Authorized Uploads
 ------------------

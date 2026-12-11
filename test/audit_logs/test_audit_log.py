@@ -8,6 +8,7 @@ from girder_audit_logs import Record, cleanup
 from girder import auditLogger
 from girder.models.file import File
 from girder.models.folder import Folder
+from girder.models.token import Token
 from girder.models.upload import Upload
 from girder.models.user import User
 
@@ -76,6 +77,8 @@ def testAuthenticatedRestRequestLogging(server, admin, freshLog):
     ({'\x00': 'bar'}, {'%00': 'bar'}),
     ({'fo.o': 'bar'}, {'fo%2Eo': 'bar'}),
     ({'fo$o': 'bar'}, {'fo%24o': 'bar'}),
+    ({'key': 'k', 'password': 'secret'}, {'key': 'k', 'password': '***'}),
+    ({'next': 'https://h/cb?token=t'}, {'next': '***'}),
 ])
 @pytest.mark.plugin('audit_logs')
 def testDangerousParamsRestRequestLogging(server, admin, freshLog, requestParams, logParams):
@@ -85,6 +88,22 @@ def testDangerousParamsRestRequestLogging(server, admin, freshLog, requestParams
     assert records.count() == 1
     details = records[0]['details']
     assert details['params'] == logParams
+
+
+@pytest.mark.plugin('audit_logs')
+def testUndeclaredTokenParamLogging(server, admin, freshLog):
+    # Parameters a route declares are consumed before the audit log sees them,
+    # but a token passed in the query string is not declared by any route.
+    token = Token().createToken(admin)
+    resp = server.request('/user/me', params={'token': str(token['_id'])})
+    assert resp.output_status.startswith(b'200')
+    assert resp.json['_id'] == str(admin['_id'])
+
+    records = list(Record().find({'type': 'rest.request'}))
+    assert len(records) == 1
+    assert records[0]['userId'] == admin['_id']
+    assert records[0]['details']['params'] == {'token': '***'}
+    assert str(token['_id']) not in str(records[0])
 
 
 @pytest.mark.plugin('audit_logs')
