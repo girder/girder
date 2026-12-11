@@ -29,6 +29,7 @@ SENSITIVE_PARAMS = {
 ROUTE_SENSITIVE_PARAMS = {
     r'/api_key/token': {'key'},
     r'/user/password': {'old', 'new'},
+    r'/oauth/[^/]+/callback': {'code', 'state'},
     # in the query string even for PUT.
     r'/system/setting': {'value', 'list'},
 }
