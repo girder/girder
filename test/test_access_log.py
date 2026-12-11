@@ -7,8 +7,7 @@ import pytest
 
 from girder import events
 from girder.api import access_log
-from girder.api.access_log import (
-    AccessLogMiddleware, redactParams, redactQueryString, redactUrl)
+from girder.api.access_log import AccessLogMiddleware, redactParams, redactQueryString, redactUrl
 from girder.constants import TokenScope
 from girder.models.api_key import ApiKey
 from girder.models.token import Token
@@ -18,6 +17,10 @@ from girder.models.token import Token
     ('/api/v1/file/1/download', 'token=abc', 'token=***'),
     ('/api/v1/api_key/token', 'key=abc&duration=1', 'key=***&duration=1'),
     ('/api/v1/system/setting', 'key=core.smtp_host', 'key=core.smtp_host'),
+    ('/api/v1/system/setting', 'key=core.smtp.password&value=p',
+     'key=core.smtp.password&value=***'),
+    ('/api/v1/system/setting', 'list=%5B%7B%22key%22%3A%22a%22%7D%5D', 'list=***'),
+    ('/api/v1/system/setting', 'value=p', 'value=***'),
     ('/api/v1/user/password', 'old=a&new=b', 'old=***&new=***'),
     ('/api/v1/oauth/google/callback', 'state=s&code=c', 'state=***&code=***'),
     ('/api/v1/item', 'code=c&state=s', 'code=c&state=s'),

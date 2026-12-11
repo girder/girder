@@ -29,7 +29,8 @@ SENSITIVE_PARAMS = {
 ROUTE_SENSITIVE_PARAMS = {
     r'/api_key/token': {'key'},
     r'/user/password': {'old', 'new'},
-    r'/oauth/[^/]+/callback': {'code', 'state'},
+    # in the query string even for PUT.
+    r'/system/setting': {'value', 'list'},
 }
 REDACTED = '***'
 
@@ -226,8 +227,6 @@ class AccessLogMiddleware:
 
     def __init__(self, app):
         self.app = app
-        # This log replaces CherryPy's, which would repeat each line unmasked.
-        logging.getLogger('cherrypy.access').propagate = False
 
     def __call__(self, environ, start_response):
         response = {}

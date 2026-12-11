@@ -8,6 +8,7 @@ from girder_audit_logs import Record, cleanup
 from girder import auditLogger
 from girder.models.file import File
 from girder.models.folder import Folder
+from girder.models.token import Token
 from girder.models.upload import Upload
 from girder.models.user import User
 
@@ -90,17 +91,19 @@ def testDangerousParamsRestRequestLogging(server, admin, freshLog, requestParams
 
 
 @pytest.mark.plugin('audit_logs')
-def testPasswordChangeLogging(server, admin, freshLog):
-    resp = server.request('/user/password', method='PUT', user=admin,
-                          params={'old': 'password', 'new': 'n3wS3cret!'})
-    # Declared params are consumed by autoDescribeRoute and never reach the
-    # audit log; redaction covers any that would.
+def testUndeclaredTokenParamLogging(server, admin, freshLog):
+    # Parameters a route declares are consumed before the audit log sees them,
+    # but a token passed in the query string is not declared by any route.
+    token = Token().createToken(admin)
+    resp = server.request('/user/me', params={'token': str(token['_id'])})
     assert resp.output_status.startswith(b'200')
+    assert resp.json['_id'] == str(admin['_id'])
 
     records = list(Record().find({'type': 'rest.request'}))
     assert len(records) == 1
-    assert records[0]['details']['route'] == ['user', 'password']
-    assert 'n3wS3cret!' not in str(records[0])
+    assert records[0]['userId'] == admin['_id']
+    assert records[0]['details']['params'] == {'token': '***'}
+    assert str(token['_id']) not in str(records[0])
 
 
 @pytest.mark.plugin('audit_logs')

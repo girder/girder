@@ -70,6 +70,9 @@ def create_app(mode: str) -> dict:
         'log.error_file': '',
         'engine.autoreload.on': curConfig['server']['mode'] == ServerMode.DEVELOPMENT,
     })
+    # girder.api.access_log writes the access log instead; CherryPy's would
+    # repeat each line with the query string unmasked.
+    logging.getLogger('cherrypy.access').propagate = False
 
     _setupCache(curConfig)
 
