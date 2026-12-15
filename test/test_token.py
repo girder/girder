@@ -93,3 +93,18 @@ def testTokenSessionDeletion(server, token):
     # Now the token is gone, so it should fail
     resp = server.request(path='/token/session', method='DELETE', token=token)
     assertStatus(resp, 401)
+
+
+def testLogoutInvalidatesToken(server, user):
+    token = Token().createToken(user)
+    resp = server.request(path='/user/me', token=token)
+    assertStatusOk(resp)
+    assert resp.json['_id'] == str(user['_id'])
+
+    resp = server.request(path='/user/authentication', method='DELETE', token=token)
+    assertStatusOk(resp)
+
+    # The logged-out token no longer authenticates
+    resp = server.request(path='/user/me', token=token)
+    assertStatusOk(resp)
+    assert resp.json is None
