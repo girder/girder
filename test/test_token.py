@@ -1,3 +1,4 @@
+import datetime
 import pytest
 import random
 
@@ -107,3 +108,14 @@ def testLogoutInvalidatesToken(server, user):
     resp = server.request(path='/user/me', token=token)
     assertStatusOk(resp)
     assert resp.json is None
+
+
+def testExpireUsesNaiveUtcLikeCreateToken(user):
+    token = Token().createToken(user)
+    expired = Token().expire(token)
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    assert expired['expires'].tzinfo is None
+    assert expired['expires'] < now
+    # The TTL index may already have removed it; if not, it is stored as expired
+    stored = Token().load(token['_id'], force=True, objectId=False)
+    assert stored is None or stored['expires'] < now
