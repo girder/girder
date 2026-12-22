@@ -68,6 +68,7 @@ def test_concurrent_chunk_updates_detect_conflict(user, server):
         'tempFile': upload['tempFile'],
         'sha512state': upload.get('sha512state'),
         'assetstoreId': upload['assetstoreId'],
+        'size': upload['size'],
     }
     # Synchronization barrier to ensure both threads read DB at exactly the
     # same time
@@ -100,6 +101,7 @@ def test_concurrent_chunk_updates_detect_conflict(user, server):
     # One thread must succeed and update the DB; the other should raise
     assert results[1].get('success') or results[1].get('error'), 'Thread 1 did not complete.'
     assert results[2].get('success') or results[2].get('error'), 'Thread 2 did not complete.'
+    assert bool(results[1].get('success')) != bool(results[2].get('success')), results
 
 
 class StallingStream:
@@ -133,15 +135,16 @@ def test_rejected_chunk_does_not_corrupt_concurrent_chunk(user, fsAssetstore):
     reading its body.  Previously the rejected bytes were written into the
     shared temp file before validation, the legitimate chunk was appended
     after them, and the rollback truncated the legitimate chunk's tail
-    instead of the rejected bytes.
+    instead of the rejected bytes.  The retry is for the current offset, as
+    one for an older offset is now refused before it writes anything.
     """
     folder = Folder().createFolder(user, 'test_corrupt', parentType='user')
     upload = Upload().createUpload(
         user=user, name='corrupt.bin', parentType='folder', parent=folder,
         size=3 * CHUNK)
     upload = send(upload, b'a' * CHUNK)
-    stale = copy.deepcopy(upload)  # a retry of chunk 2 that is delayed
     upload = send(upload, b'b' * CHUNK)
+    stale = copy.deepcopy(upload)  # a retry of chunk 3 that is delayed
     tempFile = upload['tempFile']
 
     atEof = threading.Event()
