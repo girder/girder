@@ -27,6 +27,9 @@ BUF_SIZE = 65536
 # Default permissions for the files written to the filesystem
 DEFAULT_PERMS = stat.S_IRUSR | stat.S_IWUSR
 
+# How many seconds requestOffset waits for a chunk that is being written
+OFFSET_LOCK_TIMEOUT = 5
+
 logger = logging.getLogger(__name__)
 
 
@@ -168,6 +171,10 @@ class FilesystemAssetstoreAdapter(AbstractAssetstoreAdapter):
         os.close(fd)  # Must close this file descriptor or it will leak
         upload['tempFile'] = path
         upload['sha512state'] = _hash_state.serializeHex(sha512())
+        # The number of bytes of the temp file sha512state covers. It is kept
+        # apart from 'received', which GET /file/offset advances over bytes a
+        # chunk wrote but never recorded; uploadChunk hashes those later.
+        upload['sha512received'] = 0
         return upload
 
     def uploadChunk(self, upload, chunk, uploadExtraParameters):
@@ -186,28 +193,30 @@ class FilesystemAssetstoreAdapter(AbstractAssetstoreAdapter):
         if isinstance(chunk, bytes):
             chunk = io.BytesIO(chunk)
 
-        # Restore the internal state of the streaming SHA-512 checksum
-        checksum = _hash_state.restoreHex(upload['sha512state'], 'sha512')
-
         # Hold a lock on the temp file while the chunk is written, validated,
         # and (if invalid) rolled back.  Without this, a concurrent request
         # for the same upload could append its bytes after ours before we
         # reject and truncate, so the rollback would remove the wrong data
         # and leave the rejected bytes in the middle of the file.
         with filelock.FileLock(self._tempLockPath(upload)):
-            start = self.requestOffset(upload)
-            if start > upload['received']:
-                # This probably means the server died midway through writing
-                # last chunk to disk, and the database record was not
-                # updated. This means we need to update the sha512 state
-                # with the difference.
-                with open(upload['tempFile'], 'rb') as tempFile:
-                    tempFile.seek(upload['received'])
-                    while True:
-                        data = tempFile.read(BUF_SIZE)
-                        if not data:
-                            break
-                        checksum.update(data)
+            start = os.stat(upload['tempFile']).st_size
+            if start != upload['received']:
+                # The file does not end where this request's offset was
+                # checked: another request's chunk was written after that
+                # check, or the server died before recording one. Appending
+                # here would put these bytes in the wrong place, so refuse;
+                # the client resumes from requestOffset. Truncating back to
+                # 'received' is not safe either: a chunk that is written but
+                # not recorded yet looks just like one the server died
+                # writing, and would still be recorded once its bytes were
+                # cut off.
+                chunk.close()
+                raise ValidationException(
+                    'Server has received %s bytes, but this chunk was sent for '
+                    'offset %s. Request the offset to resume from with '
+                    'GET /file/offset.' % (start, upload['received']))
+
+            checksum = self._restoreChecksum(upload, start)
 
             with open(upload['tempFile'], 'a+b') as tempFile:
                 size = 0
@@ -233,7 +242,30 @@ class FilesystemAssetstoreAdapter(AbstractAssetstoreAdapter):
         # Persist the internal state of the checksum
         upload['sha512state'] = _hash_state.serializeHex(checksum)
         upload['received'] += size
+        upload['sha512received'] = upload['received']
         return upload
+
+    def _restoreChecksum(self, upload, end):
+        """
+        Restores the upload's streaming SHA-512 checksum and feeds it the temp
+        file's bytes up to ``end`` that it does not cover yet: ones
+        requestOffset reported, but whose chunk was never recorded because it
+        lost its update or the server died.
+        """
+        checksum = _hash_state.restoreHex(upload['sha512state'], 'sha512')
+        hashed = upload.get('sha512received', end)
+        if hashed < end:
+            with open(upload['tempFile'], 'rb') as tempFile:
+                tempFile.seek(hashed)
+                while hashed < end:
+                    data = tempFile.read(min(BUF_SIZE, end - hashed))
+                    if not data:
+                        raise GirderException(
+                            'The temp file of upload %s is shorter than the %s '
+                            'bytes it has received.' % (upload.get('_id'), end))
+                    checksum.update(data)
+                    hashed += len(data)
+        return checksum
 
     def _tempLockPath(self, upload):
         """
@@ -252,16 +284,35 @@ class FilesystemAssetstoreAdapter(AbstractAssetstoreAdapter):
 
     def requestOffset(self, upload):
         """
-        Returns the size of the temp file.
+        Returns the size of the temp file. Holds the chunk lock, so a chunk is
+        never measured mid-write. A chunk holds it while its body arrives,
+        which can take arbitrarily long, so this only waits
+        OFFSET_LOCK_TIMEOUT seconds for it.
         """
-        return os.stat(upload['tempFile']).st_size
+        try:
+            with filelock.FileLock(self._tempLockPath(upload), timeout=OFFSET_LOCK_TIMEOUT):
+                try:
+                    return os.stat(upload['tempFile']).st_size
+                except FileNotFoundError:
+                    pass
+        except filelock.Timeout:
+            raise ValidationException(
+                'A chunk of this upload is still being received. Request the '
+                'offset again once it is done.')
+        # Taking the lock created its lock file again
+        self._removeTempLock(upload)
+        if Upload().findOne({'_id': upload['_id']}, fields=['_id']) is None:
+            # The upload was finalized or canceled after it was loaded
+            raise ValidationException('This upload is no longer in progress.')
+        raise GirderException(
+            'The temp file of upload %s is missing, so it cannot be resumed.' % upload['_id'])
 
     def finalizeUpload(self, upload, file):
         """
         Moves the file into its permanent content-addressed location within the
         assetstore. Directory hierarchy yields 256^2 buckets.
         """
-        hash = _hash_state.restoreHex(upload['sha512state'], 'sha512').hexdigest()
+        hash = self._restoreChecksum(upload, upload['received']).hexdigest()
         dir = os.path.join(hash[0:2], hash[2:4])
         absdir = os.path.join(self.assetstore['root'], dir)
 

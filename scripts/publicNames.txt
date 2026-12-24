@@ -860,6 +860,7 @@ girder
                 unavailable
                 uploadChunk
                 validateInfo
+            OFFSET_LOCK_TIMEOUT
             logger
         genToken
         logger
