@@ -29,7 +29,8 @@
 -e plugins/import_tracker
 
 # External dependencies
-coverage
+# For [coverage:run] patch = _exit in setup.cfg
+coverage>=7.10
 httmock
 mongomock
 moto[server]<4.2.12
