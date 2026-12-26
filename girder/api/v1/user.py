@@ -283,6 +283,10 @@ class User(Resource):
             if (not token or not token.get('userId')
                     or token['userId'] != user['_id']
                     or not Token().hasScope(token, TokenScope.TEMPORARY_USER_AUTH)):
+                if not self._model.hasPassword(user):
+                    raise AccessException(
+                        'This user does not have a password. You must log in with an '
+                        'external service, or reset your password.')
                 raise AccessException('Old password is incorrect.')
 
         self._model.setPassword(user, new)
