@@ -15,7 +15,11 @@ Contents:
 - `fonts/`: `dist/fonts/` (the Glyphicons Halflings font referenced by the CSS).
 - `js/`: the subset of the unminified `js/` plugins that Girder imports
   (transition, alert, dropdown, tooltip, popover, tab, collapse, modal).
-  Each file is unmodified and relies on the jQuery global that the Vite
-  configuration injects.
+  The files rely on the jQuery global that the Vite configuration injects.
+  They are unmodified except for `js/tooltip.js`, which carries Debian's
+  `CVE-2025-1647.patch` from the `twitter-bootstrap3` package: the HTML
+  sanitizer parses with `DOMParser` and refuses to run if
+  `document.implementation` has been clobbered, instead of returning the
+  input unsanitized.
 
 These files are excluded from Girder's lint configuration.
