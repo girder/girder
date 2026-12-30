@@ -15,7 +15,7 @@ import UserPageTemplate from '@girder/core/templates/body/userPage.pug';
 
 import '@girder/core/stylesheets/body/userPage.styl';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 /**
  * This view shows a single user's page.

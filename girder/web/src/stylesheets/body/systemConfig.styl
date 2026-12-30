@@ -1,10 +1,6 @@
 .g-settings-form
   margin-top 10px
 
-  .bootstrap-switch-handle-on
-  .bootstrap-switch-handle-off
-    word-wrap normal
-
 #g-core-banner-color
   display inline
   max-width 160px
@@ -54,3 +50,69 @@
     .g-search-wrapper
     input[type="text"]
       width 200px
+
+// On/off toggle used for the collection creation policy. The state is carried
+// by the ON/OFF text as well as the color.
+.g-toggle
+  position relative
+  display inline-block
+  vertical-align middle
+  margin-bottom 0
+  cursor pointer
+  font-size 14px
+  font-weight normal
+  line-height 32px
+  user-select none
+
+  input
+    position absolute
+    width 0
+    height 0
+    margin 0
+    opacity 0
+
+  .g-toggle-track
+    display block
+    position relative
+    width 106px
+    height 34px
+    box-sizing border-box
+    overflow hidden
+    border 1px solid #ccc
+    border-radius 4px
+    background-color #eee
+    color #000
+    text-align center
+
+    &::before
+      content "OFF"
+      position absolute
+      top 0
+      right 0
+      width 52px
+
+  .g-toggle-knob
+    position absolute
+    top 0
+    left 0
+    width 52px
+    height 32px
+    background-color #fff
+    transition left 0.15s ease-out
+
+  > input:checked + .g-toggle-track
+    border-color #2e6da4
+    background-color #337ab7
+    color #fff
+
+    &::before
+      content "ON"
+      right auto
+      left 0
+
+    .g-toggle-knob
+      left 52px
+
+  > input:focus-visible + .g-toggle-track
+    outline 2px solid #66afe9
+    outline-offset 1px

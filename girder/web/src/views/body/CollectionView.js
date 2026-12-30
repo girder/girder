@@ -19,7 +19,7 @@ import CollectionPageTemplate from '@girder/core/templates/body/collectionPage.p
 
 import '@girder/core/stylesheets/body/collectionPage.styl';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 import { showDownload } from '../../utilities';
 

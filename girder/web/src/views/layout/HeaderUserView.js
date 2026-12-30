@@ -6,7 +6,7 @@ import LayoutHeaderUserTemplate from '@girder/core/templates/layout/layoutHeader
 
 import '@girder/core/stylesheets/layout/headerUser.styl';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 /**
  * This view shows the user menu, or register/sign in links if the user is

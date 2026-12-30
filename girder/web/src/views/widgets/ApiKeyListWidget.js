@@ -1,8 +1,8 @@
 import $ from 'jquery';
 import moment from 'moment';
 // Bootstrap tooltip is required by popover
-import 'bootstrap/js/tooltip';
-import 'bootstrap/js/popover';
+import '@girder/core/vendor/bootstrap/js/tooltip';
+import '@girder/core/vendor/bootstrap/js/popover';
 
 import ApiKeyCollection from '@girder/core/collections/ApiKeyCollection';
 import EditApiKeyWidget from '@girder/core/views/widgets/EditApiKeyWidget';

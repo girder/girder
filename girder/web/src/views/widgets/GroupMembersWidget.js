@@ -12,9 +12,9 @@ import { confirm } from '@girder/core/dialog';
 import GroupInviteDialogTemplate from '@girder/core/templates/widgets/groupInviteDialog.pug';
 import GroupMemberListTemplate from '@girder/core/templates/widgets/groupMemberList.pug';
 
-import 'bootstrap/js/collapse';
-import 'bootstrap/js/dropdown';
-import 'bootstrap/js/transition';
+import '@girder/core/vendor/bootstrap/js/collapse';
+import '@girder/core/vendor/bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/transition';
 
 import '@girder/core/utilities/jquery/girderModal';
 

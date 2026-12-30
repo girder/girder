@@ -10,16 +10,22 @@ import SystemConfigurationTemplate from '@girder/core/templates/body/systemConfi
 
 import '@girder/core/stylesheets/body/systemConfig.styl';
 
-import 'bootstrap/js/collapse';
-import 'bootstrap/js/transition';
-import 'bootstrap-switch'; // /dist/js/bootstrap-switch.js',
-import 'bootstrap-switch/dist/css/bootstrap3/bootstrap-switch.css';
+import '@girder/core/vendor/bootstrap/js/collapse';
+import '@girder/core/vendor/bootstrap/js/transition';
 
 /**
  * The system config page for administrators.
  */
 var SystemConfigurationView = View.extend({
     events: {
+        'change .g-setting-switch': function (event) {
+            if ($(event.currentTarget).is(':checked')) {
+                this._renderCollectionCreationPolicyAccessWidget();
+            } else {
+                this.accessWidget.destroy();
+                this.accessWidget = null;
+            }
+        },
         'submit .g-settings-form': function (event) {
             event.preventDefault();
             this.$('.g-submit-settings').girderEnable(false);
@@ -123,18 +129,7 @@ var SystemConfigurationView = View.extend({
 
         var enableCollectionCreationPolicy = this.settings['core.collection_create_policy'] ? this.settings['core.collection_create_policy'].open : false;
 
-        this.$('.g-setting-switch')
-            .bootstrapSwitch()
-            .bootstrapSwitch('state', enableCollectionCreationPolicy)
-            .off('switchChange.bootstrapSwitch')
-            .on('switchChange.bootstrapSwitch', (event, state) => {
-                if (state) {
-                    this._renderCollectionCreationPolicyAccessWidget();
-                } else {
-                    this.accessWidget.destroy();
-                    this.accessWidget = null;
-                }
-            });
+        this.$('.g-setting-switch').prop('checked', enableCollectionCreationPolicy);
 
         if (enableCollectionCreationPolicy) {
             this._renderCollectionCreationPolicyAccessWidget();
@@ -163,8 +158,8 @@ var SystemConfigurationView = View.extend({
     _covertCollectionCreationPolicy: function () {
         // get collection creation policy from AccessWidget and format the result properly
         var settingValue = null;
-        if (this.$('.g-setting-switch').bootstrapSwitch('state') && this.accessWidget) {
-            settingValue = { open: this.$('.g-setting-switch').bootstrapSwitch('state') };
+        if (this.$('.g-setting-switch').is(':checked') && this.accessWidget) {
+            settingValue = { open: true };
             var accessList = this.accessWidget.getAccessList();
             _.each(_.keys(accessList), (key) => {
                 settingValue[key] = _.pluck(accessList[key], 'id');

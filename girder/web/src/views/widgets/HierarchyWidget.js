@@ -28,7 +28,7 @@ import HierarchyWidgetTemplate from '@girder/core/templates/widgets/hierarchyWid
 
 import '@girder/core/stylesheets/widgets/hierarchyWidget.styl';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 import { showDownload } from '../../utilities';
 

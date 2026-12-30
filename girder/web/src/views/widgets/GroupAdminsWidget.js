@@ -10,7 +10,7 @@ import events from '@girder/core/events';
 
 import GroupAdminListTemplate from '@girder/core/templates/widgets/groupAdminList.pug';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 /**
  * This view shows a list of administrators of a group.

@@ -18,7 +18,7 @@ import '@girder/core/stylesheets/widgets/metadataWidget.styl';
 import JSONEditor from 'jsoneditor/dist/jsoneditor.js'; // can't 'jsoneditor'
 import 'jsoneditor/dist/jsoneditor.css';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 var MetadatumWidget = View.extend({
     className: 'g-widget-metadata-row',

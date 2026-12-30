@@ -2,8 +2,8 @@ import $ from 'jquery';
 import _ from 'underscore';
 import Backbone from 'backbone';
 // Bootstrap tooltip is required by popover
-import 'bootstrap/js/tooltip';
-import 'bootstrap/js/popover';
+import '@girder/core/vendor/bootstrap/js/tooltip';
+import '@girder/core/vendor/bootstrap/js/popover';
 
 import View from '@girder/core/views/View';
 import { restRequest } from '@girder/core/rest';

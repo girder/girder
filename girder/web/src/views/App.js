@@ -2,8 +2,8 @@ import $ from 'jquery';
 import _ from 'underscore';
 import Backbone from 'backbone';
 import 'typeface-open-sans';
-import 'bootstrap/dist/css/bootstrap.css';
-import 'bootstrap/js/alert';
+import '@girder/core/vendor/bootstrap/css/bootstrap.css';
+import '@girder/core/vendor/bootstrap/js/alert';
 import '@girder/fontello/dist/css/animation.css';
 import '@girder/fontello/dist/css/fontello.css';
 

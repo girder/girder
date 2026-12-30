@@ -5,7 +5,7 @@ import { SORT_ASC, SORT_DESC } from '@girder/core/constants';
 
 import SortCollectionWidgetTemplate from '@girder/core/templates/widgets/sortCollectionWidget.pug';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 /**
  * This widget is used to provide a consistent widget for sorting

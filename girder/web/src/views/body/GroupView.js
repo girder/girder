@@ -21,8 +21,8 @@ import GroupPageTemplate from '@girder/core/templates/body/groupPage.pug';
 
 import '@girder/core/stylesheets/body/groupPage.styl';
 
-import 'bootstrap/js/dropdown';
-import 'bootstrap/js/tab';
+import '@girder/core/vendor/bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/tab';
 
 /**
  * This view shows a single group's page.

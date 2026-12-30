@@ -15,7 +15,7 @@ import UserAccountTemplate from '@girder/core/templates/body/userAccount.pug';
 
 import '@girder/core/stylesheets/body/userAccount.styl';
 
-import 'bootstrap/js/tab';
+import '@girder/core/vendor/bootstrap/js/tab';
 
 /**
  * This is the view for the user account (profile) page.

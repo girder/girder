@@ -11,7 +11,7 @@ import '@girder/core/stylesheets/widgets/markdownWidget.styl';
 
 import '@girder/core/utilities/jquery/girderEnable';
 
-import 'bootstrap/js/tab';
+import '@girder/core/vendor/bootstrap/js/tab';
 
 /**
  * A simple widget for editing markdown text with a preview tab.

@@ -105,6 +105,17 @@ autocompletion and jump-to-definition for symbols under the ``girder`` namespace
     }
 
 
+Bootstrap
+^^^^^^^^^
+
+``@girder/core`` no longer depends on the ``bootstrap`` or ``bootstrap-switch`` npm packages.
+Bootstrap 3.4.1 is vendored into the core web client, which still registers the jQuery plugins it
+uses (alert, collapse, dropdown, modal, popover, tab, tooltip and transition) on the shared jQuery
+instance, so calls such as ``$el.modal()`` or ``$el.tooltip()`` in plugin code keep working. Plugins
+that imported files from the ``bootstrap`` package directly (for example
+``import 'bootstrap/js/button'``) must add ``bootstrap`` to their own dependencies, since it is no
+longer installed transitively through ``@girder/core``.
+
 Testing
 ^^^^^^^
 

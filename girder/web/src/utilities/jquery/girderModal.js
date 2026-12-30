@@ -1,6 +1,6 @@
 import $ from 'jquery';
 
-import 'bootstrap/js/modal';
+import '@girder/core/vendor/bootstrap/js/modal';
 
 /**
  * This should be used instead of calling bootstrap's modal() jQuery
