@@ -142,6 +142,7 @@ class Token(AccessControlledModel):
 
         :param token: The token document to expire.
         """
-        expires = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=1)
-        self.update({'_id': token['_id']}, {'$set': {'expires': expires}})
+        token['expires'] = (
+            datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) -
+            datetime.timedelta(seconds=1))
         return self.save(token)

@@ -1,3 +1,4 @@
+import datetime
 import pytest
 import random
 
@@ -92,3 +93,29 @@ def testTokenSessionDeletion(server, token):
     # Now the token is gone, so it should fail
     resp = server.request(path='/token/session', method='DELETE', token=token)
     assertStatus(resp, 401)
+
+
+def testLogoutInvalidatesToken(server, user):
+    token = Token().createToken(user)
+    resp = server.request(path='/user/me', token=token)
+    assertStatusOk(resp)
+    assert resp.json['_id'] == str(user['_id'])
+
+    resp = server.request(path='/user/authentication', method='DELETE', token=token)
+    assertStatusOk(resp)
+
+    # The logged-out token no longer authenticates
+    resp = server.request(path='/user/me', token=token)
+    assertStatusOk(resp)
+    assert resp.json is None
+
+
+def testExpireUsesNaiveUtcLikeCreateToken(user):
+    token = Token().createToken(user)
+    expired = Token().expire(token)
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    assert expired['expires'].tzinfo is None
+    assert expired['expires'] < now
+    # The TTL index may already have removed it; if not, it is stored as expired
+    stored = Token().load(token['_id'], force=True, objectId=False)
+    assert stored is None or stored['expires'] < now
