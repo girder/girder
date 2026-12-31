@@ -86,8 +86,10 @@ class RoutesTestCase(base.TestCase):
         self.assertEqual(r, {'id': 'guid', 'params': {}})
 
         # Test getting the route handler
-        self.assertRaises(Exception, dummy.getRouteHandler, 'FOO', (':id', 'dummy'))
-        self.assertRaises(Exception, dummy.getRouteHandler, 'DUMMY', (':id', 'foo'))
+        self.assertRaisesRegex(
+            Exception, 'Could not find route', dummy.getRouteHandler, 'FOO', (':id', 'dummy'))
+        self.assertRaisesRegex(
+            Exception, 'Could not find route', dummy.getRouteHandler, 'DUMMY', (':id', 'foo'))
         registeredHandler = dummy.getRouteHandler('DUMMY', (':id', 'dummy'))
         # The handler method cannot be compared directly with `is`, but its name and behavior can be
         # examined
