@@ -5,6 +5,10 @@ set -e
 # it), and checked before any is published, and the checked tarballs are what
 # get published.  Publishing authenticates through CircleCI OIDC.  With
 # --dry-run, everything runs except the upload.
+# A package whose version is already on the registry is skipped, so that a
+# publish run that failed part way (for instance, because of a trusted
+# publishing configuration problem) can be rerun once the problem is fixed
+# without failing on the packages that did get published.
 
 dry_run=()
 if [[ "$1" == "--dry-run" ]]; then
@@ -45,6 +49,7 @@ required_files() {
 pack_root=$(mktemp -d)
 trap 'rm -rf "$pack_root"' EXIT
 tarballs=()
+package_specs=()
 for directory in "${PUBLISHED_NPM_PACKAGES[@]}"; do
   pushd "$directory"
   npm ci
@@ -56,13 +61,21 @@ for directory in "${PUBLISHED_NPM_PACKAGES[@]}"; do
   # shellcheck disable=SC2046
   node "$script_dir/check_npm_package.js" "${tarball[0]}" $(required_files "$directory")
   tarballs+=("${tarball[0]}")
+  package_specs+=("$(node -p 'require("./package.json").name + "@" + require("./package.json").version')")
   popd
 done
 
-for tarball in "${tarballs[@]}"; do
+for i in "${!tarballs[@]}"; do
+  package_spec=${package_specs[$i]}
+  # npm view prints the version when it is on the registry and fails with a
+  # 404 when it is not
+  if [[ -n "$(npm view "$package_spec" version 2>/dev/null || true)" ]]; then
+    echo "Skipping $package_spec: already published"
+    continue
+  fi
   if [[ ${#dry_run[@]} -eq 0 ]]; then
     NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
     export NPM_ID_TOKEN
   fi
-  npm publish "$tarball" --loglevel warn --access public "${dry_run[@]}"
+  npm publish "${tarballs[$i]}" --loglevel warn --access public "${dry_run[@]}"
 done
