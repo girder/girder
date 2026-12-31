@@ -1,3 +1,4 @@
+import datetime
 import errno
 
 import cherrypy
@@ -187,8 +188,17 @@ class File(Resource):
         offset = Upload().requestOffset(upload)
 
         if isinstance(offset, int):
-            upload['received'] = offset
-            Upload().save(upload)
+            if offset > upload['size']:
+                raise RestException('Received too many bytes.')
+            # A chunk may have been recorded, or the upload finalized, since
+            # ``upload`` was loaded, so only move 'received' forward, and only
+            # on an upload that still exists; saving the loaded document would
+            # overwrite the newer record or bring a finalized upload back.
+            Upload().update(
+                {'_id': upload['_id'], 'received': {'$lt': offset}},
+                {'$set': {'received': offset,
+                          'updated': datetime.datetime.now(datetime.timezone.utc)}},
+                multi=False)
             return {'offset': offset}
         else:
             return offset
