@@ -28,6 +28,9 @@ readonly GIT_VERSION
 readonly PUBLISHED_NPM_PACKAGES=(
   # Published Fontello is used by all builds, and is critical to publish
   girder/web/fontello
+  # These lint configs are used by downstream plugins
+  girder/web/eslint-config
+  girder/web/pug-lint-config
   # The raw JS source is used by some downstream 'external builds'
   girder/web
   # These plugins were published to support downstream external builds, and should be kept updated

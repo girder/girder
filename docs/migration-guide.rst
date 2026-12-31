@@ -104,6 +104,44 @@ autocompletion and jump-to-definition for symbols under the ``girder`` namespace
       const girder: Girder;
     }
 
+Linting
+^^^^^^^
+
+Girder 5 publishes the ``@girder/eslint-config`` package as an
+`ESLint flat config <https://eslint.org/docs/latest/use/configure/configuration-files>`_
+that requires ESLint 9.22 or later (ESLint 10 is supported) and Node.js 22.13 or later.  Its 3.x
+versions were an eslintrc-style config for ESLint 8.  A plugin that depends on it with an open
+range such as ``"*"`` will get the 5.x version on its next install, so either pin the dependency
+to ``"^3"`` until the plugin is ready to move, or update the plugin's linting as follows:
+
+* Update ``eslint`` to ``^10`` in ``devDependencies``.
+* Remove ``eslint-config-semistandard``, ``eslint-config-standard``, ``eslint-plugin-backbone``,
+  ``eslint-plugin-import``, ``eslint-plugin-n`` and ``eslint-plugin-promise`` from
+  ``devDependencies``; ``@girder/eslint-config`` now depends on what it needs.
+* Replace the ``eslintConfig`` and ``eslintIgnore`` keys of ``package.json`` with an
+  ``eslint.config.mjs`` file next to it.  For example:
+
+  .. code-block:: javascript
+
+    import girder from '@girder/eslint-config';
+    import { globalIgnores } from 'eslint/config';
+
+    export default [
+        globalIgnores(['**/dist/', '**/node_modules/']),
+        ...girder
+    ];
+
+  Note that ignore patterns in a flat config are anchored to the directory of the config file,
+  so an ``eslintIgnore`` entry of ``dist/`` becomes ``**/dist/`` to keep matching at any depth.
+* Rule names are unchanged, including the ``import/`` rules, so existing ``eslint-disable``
+  comments keep working.  The config is based on
+  `neostandard <https://github.com/neostandard/neostandard>`_, the successor of
+  ``eslint-config-semistandard``, which omits a few rules (such as ``dot-notation``) that the 3.x
+  config enforced.
+
+The ``@girder/pug-lint-config`` package is unchanged in content; its 5.x versions can be used
+with the same ``pugLintConfig`` settings as before.
+
 
 Testing
 ^^^^^^^

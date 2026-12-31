@@ -1,0 +1,37 @@
+{
+  "name": "@girder/eslint-config",
+  "version": "0.0.0",
+  "description": "ESLint configuration for Girder.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/girder/girder.git"
+  },
+  "bugs": {
+    "url": "https://github.com/girder/girder/issues"
+  },
+  "type": "module",
+  "main": "index.js",
+  "exports": "./index.js",
+  "files": [
+    "index.js"
+  ],
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "dependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint-plugin-backbone": "^3.0.0",
+    "eslint-plugin-import-x": "^4.20.5",
+    "globals": "^17.0.0",
+    "neostandard": "^0.14.2"
+  },
+  "peerDependencies": {
+    "eslint": "^9.22.0 || ^10.0.0"
+  },
+  "keywords": [
+    "eslint",
+    "eslintconfig",
+    "girder"
+  ]
+}

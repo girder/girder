@@ -16,20 +16,16 @@
     "npm": ">=10"
   },
   "devDependencies": {
-    "@girder/eslint-config": "^3.1.21",
-    "@girder/pug-lint-config": "^3.1.21",
+    "@eslint/js": "^10.0.0",
+    "@girder/eslint-config": "file:./girder/web/eslint-config",
+    "@girder/pug-lint-config": "file:./girder/web/pug-lint-config",
     "@vue/eslint-config-prettier": "^10.0.0",
-    "@vue/eslint-config-typescript": "^13.0.0",
+    "@vue/eslint-config-typescript": "^14.0.0",
     "docdash": "^2.0.2",
-    "eslint": "^8.20.0",
-    "eslint-config-semistandard": "^17.0.0",
-    "eslint-config-standard": "^17.0.0",
-    "eslint-plugin-backbone": "^2.1.1",
-    "eslint-plugin-import": "^2.26.0",
-    "eslint-plugin-n": "^15.3.0",
-    "eslint-plugin-promise": "^6.0.0",
-    "eslint-plugin-vue": "^9.11.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-vue": "^10.0.0",
     "get-port": "^7.2.0",
+    "globals": "^17.0.0",
     "jsdoc": "^4.0.5",
     "pug-lint": "^2.6.0",
     "stylelint": "^16.0.0",
@@ -51,58 +47,6 @@
     "docs": "jsdoc -c jsdoc.json",
     "publish-all": "./.circleci/publish_npm.sh"
   },
-  "eslintConfig": {
-    "extends": [
-      "@girder",
-      "plugin:vue/vue3-essential",
-      "eslint:recommended",
-      "@vue/eslint-config-typescript",
-      "@vue/eslint-config-prettier/skip-formatting"
-    ],
-    "rules": {
-      "promise/no-native": 0
-    },
-    "overrides": [
-      {
-        "files": [
-          "girder/web/**",
-          "plugins/*/plugin_tests/**",
-          "plugins/**/web_client/**"
-        ],
-        "globals": {
-          "Backbone": true,
-          "_": true,
-          "girderTest": true,
-          "girder": true,
-          "moment": true
-        },
-        "env": {
-          "jasmine": true,
-          "jquery": true
-        },
-        "parserOptions": {
-          "ecmaVersion": "latest"
-        }
-      }
-    ],
-    "root": true,
-    "settings": {
-      "import/ignore": [
-        "node_modules"
-      ]
-    }
-  },
-  "eslintIgnore": [
-    "dist/",
-    "dist-lib/",
-    "**/dist/",
-    "**/node_modules/",
-    "**/build/",
-    "build/",
-    ".tox/",
-    "**/__pycache__/",
-    "**/playwright-report"
-  ],
   "pugLintConfig": {
     "extends": "@girder/pug-lint-config",
     "excludeFiles": [
