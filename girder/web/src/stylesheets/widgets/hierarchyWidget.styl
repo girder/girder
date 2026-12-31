@@ -1,3 +1,5 @@
+@import "../layout/layoutVars"
+
 .g-hierarchy-widget
   border 1px solid #eaeaea
 
@@ -6,6 +8,10 @@
     z-index 10
 
   .g-hierarchy-actions-header
+    &.g-hierarchy-sticky
+      // Keep the actions header visible below the fixed application header.
+      top $headerHeight
+
     background linear-gradient(to bottom, #e6e6e6 0, #f7f7f7 8px)
     padding 4px 5px 3px
     background-color #f6f6f6
