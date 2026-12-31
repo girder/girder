@@ -4,7 +4,7 @@ import io
 import sys
 
 from girder import events
-from girder.constants import AccessType
+from girder.constants import AccessType, TokenScope
 from girder.models.folder import Folder
 from girder.models.group import Group
 from girder.models.setting import Setting
@@ -411,6 +411,27 @@ class UserTestCase(base.TestCase):
         self.assertHasKeys(
             resp.json['authToken'], ('token', 'expires'))
         self._verifyAuthCookie(resp)
+
+    def testPasswordChangeWithoutPassword(self):
+        # Users who log in through an external service have no password
+        user = User().createUser('user1', None, 'tst', 'usr', 'user@girder.test')
+
+        resp = self.request(path='/user/password', method='PUT', params={
+            'old': 'passwd',
+            'new': 'something_else'
+        }, user=user)
+        self.assertStatus(resp, 403)
+        self.assertIn('does not have a password', resp.json['message'])
+        self.assertFalse(User().hasPassword(User().load(user['_id'], force=True)))
+
+        # A temporary access token still lets them set one
+        token = Token().createToken(user, scope=TokenScope.TEMPORARY_USER_AUTH)
+        resp = self.request(path='/user/password', method='PUT', params={
+            'old': str(token['_id']),
+            'new': 'something_else'
+        }, user=user)
+        self.assertStatusOk(resp)
+        self.assertTrue(User().hasPassword(User().load(user['_id'], force=True)))
 
     def testAccountApprovalEvents(self):
 
