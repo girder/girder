@@ -76,8 +76,9 @@ def request(path='/', method='GET', params=None, user=None,
     if params:
         qs = urllib.parse.urlencode(params)
 
-    if params and body:
-        # In this case, we are forced to send params in query string
+    if params and body is not None:
+        # In this case, we are forced to send params in query string. An empty
+        # body still counts, as with an empty final upload chunk.
         fd = io.BytesIO(body)
         headers.append(('Content-Type', type))
         headers.append(('Content-Length', '%d' % len(body)))

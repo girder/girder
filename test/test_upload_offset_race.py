@@ -287,3 +287,83 @@ def test_finalize_refuses_a_short_temp_file(user, fsAssetstore):
         fh.truncate(CHUNK + 10)
     with pytest.raises(GirderException, match='shorter than'):
         Upload().finalizeUpload(upload)
+
+
+def test_empty_final_chunk_after_server_died_on_last_chunk(server, user, fsAssetstore):
+    """
+    The web client resumes by sending a chunk at the offset it was given, so
+    when the server wrote the whole last chunk but never recorded it, the
+    client sends an empty chunk at the end of the file. That must finalize
+    the upload with a checksum that covers the unrecorded chunk.
+    """
+    data = os.urandom(2 * CHUNK)
+    upload = _crashedUpload(user, data, CHUNK, 2 * CHUNK)
+    params = {'uploadId': str(upload['_id'])}
+    offset = server.request(path='/file/offset', user=user, params=params).json['offset']
+    assert offset == len(data)
+    resp = server.request(
+        path='/file/chunk', method='POST', user=user, body=b'',
+        params=dict(params, offset=offset), type='application/octet-stream')
+    assert resp.output_status.startswith(b'200'), resp.json
+    assert resp.json['_modelType'] == 'file'
+    file = File().load(resp.json['_id'], force=True)
+    with File().open(file) as fh:
+        assert fh.read() == data
+    assert file['sha512'] == hashlib.sha512(data).hexdigest()
+
+
+def test_chunk_retried_at_an_old_offset_is_refused(server, user, fsAssetstore):
+    """
+    A chunk sent again for an offset the temp file has already grown past is
+    refused before any of it is written, instead of being appended after the
+    bytes it duplicates.
+    """
+    data = os.urandom(3 * CHUNK)
+    upload = _crashedUpload(user, data, CHUNK, 2 * CHUNK)
+    resp = server.request(
+        path='/file/chunk', method='POST', user=user, body=data[CHUNK:2 * CHUNK],
+        params={'uploadId': str(upload['_id']), 'offset': CHUNK},
+        type='application/octet-stream')
+    assert resp.output_status.startswith(b'400'), resp.json
+    assert 'Request the offset' in resp.json['message']
+    assert os.path.getsize(upload['tempFile']) == 2 * CHUNK
+    assert Upload().load(upload['_id'])['received'] == CHUNK
+
+
+def test_offset_of_a_temp_file_longer_than_the_upload(server, user, fsAssetstore):
+    """
+    If the temp file holds more bytes than the upload declared, the offset is
+    refused and 'received' is left alone.
+    """
+    data = os.urandom(2 * CHUNK)
+    upload = _crashedUpload(user, data, CHUNK, CHUNK)
+    with open(upload['tempFile'], 'ab') as fh:
+        fh.write(b'x' * (CHUNK + 1))
+    resp = server.request(
+        path='/file/offset', user=user, params={'uploadId': str(upload['_id'])})
+    assert resp.output_status.startswith(b'400'), resp.json
+    assert resp.json['message'] == 'Received too many bytes.'
+    assert Upload().load(upload['_id'])['received'] == CHUNK
+
+
+def test_chunks_for_a_temp_file_that_lost_bytes_are_refused(server, user, fsAssetstore):
+    """
+    If the temp file is shorter than 'received', the offset is not moved
+    backwards, and no chunk is accepted, whether it is sent for the file's
+    end or for 'received': either would be hashed or placed wrongly.
+    """
+    data = os.urandom(3 * CHUNK)
+    upload = _crashedUpload(user, data, 2 * CHUNK, 2 * CHUNK)
+    with open(upload['tempFile'], 'r+b') as fh:
+        fh.truncate(CHUNK + 10)
+    params = {'uploadId': str(upload['_id'])}
+    resp = server.request(path='/file/offset', user=user, params=params)
+    assert resp.json == {'offset': CHUNK + 10}
+    assert Upload().load(upload['_id'])['received'] == 2 * CHUNK
+    for offset in (CHUNK + 10, 2 * CHUNK):
+        resp = server.request(
+            path='/file/chunk', method='POST', user=user, body=data[offset:offset + CHUNK],
+            params=dict(params, offset=offset), type='application/octet-stream')
+        assert resp.output_status.startswith(b'400'), resp.json
+    assert os.path.getsize(upload['tempFile']) == CHUNK + 10
+    assert Upload().load(upload['_id'])['received'] == 2 * CHUNK
