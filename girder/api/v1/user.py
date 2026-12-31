@@ -265,9 +265,12 @@ class User(Resource):
         .param('old', 'Your current password or a temporary access token.', paramType='formData',
                dataType='password')
         .param('new', 'Your new password.', paramType='formData', dataType='password')
-        .errorResponse(('You are not logged in.',
-                        'Your old password is incorrect.'), 401)
-        .errorResponse('Your new password is invalid.')
+        .errorResponse(('Your old password must not be empty.',
+                        'Your new password is invalid.'))
+        .errorResponse('You are not logged in.', 401)
+        .errorResponse(('Your old password is incorrect.',
+                        'You do not have a password and must use an external service or '
+                        'a temporary access token.'), 403)
     )
     def changePassword(self, old, new):
         user = self.getCurrentUser()
