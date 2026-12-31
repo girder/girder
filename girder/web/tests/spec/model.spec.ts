@@ -54,7 +54,7 @@ test.describe('Test the model class', () => {
          */
         await page.route(/\/api\/v1\/sampleResource/, async (route: Route) => {
             const request = route.request();
-            let params: Record<string, string> = {};
+            let params: Record<string, string>;
             if (request.method() === 'GET' || request.method() === 'DELETE') {
                 params = parseParams(new URL(request.url()).search.replace(/^\?/, ''));
             } else {

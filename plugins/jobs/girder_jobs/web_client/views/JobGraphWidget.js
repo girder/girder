@@ -156,7 +156,7 @@ const JobGraphWidget = View.extend({
             const records = job.calculateSegmentation()
                 .map((segment) => {
                     const status = segment.status;
-                    let elapsed = '';
+                    let elapsed;
                     switch (status) {
                         case 'Inactive':
                             elapsed = -segment.elapsed;
