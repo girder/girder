@@ -95,6 +95,7 @@
   "eslintIgnore": [
     "dist/",
     "dist-lib/",
+    "girder/web/src/vendor/",
     "**/dist/",
     "**/node_modules/",
     "**/build/",

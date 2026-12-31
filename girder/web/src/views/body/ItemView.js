@@ -19,7 +19,7 @@ import ItemPageTemplate from '@girder/core/templates/body/itemPage.pug';
 
 import '@girder/core/stylesheets/body/itemPage.styl';
 
-import 'bootstrap/js/dropdown';
+import '@girder/core/vendor/bootstrap/js/dropdown';
 
 import { showDownload } from '../../utilities';
 

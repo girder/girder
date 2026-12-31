@@ -1,8 +1,8 @@
 import $ from 'jquery';
 import _ from 'underscore';
 // Bootstrap tooltip is required by popover
-import 'bootstrap/js/tooltip';
-import 'bootstrap/js/popover';
+import '@girder/core/vendor/bootstrap/js/tooltip';
+import '@girder/core/vendor/bootstrap/js/popover';
 
 import accessEditorNonModalTemplate from '@girder/core/templates/widgets/accessEditorNonModal.pug';
 import accessEditorTemplate from '@girder/core/templates/widgets/accessEditor.pug';

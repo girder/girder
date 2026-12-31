@@ -4,8 +4,8 @@ import { AssetstoreType } from '@girder/core/constants';
 
 import NewAssetstoreTemplate from '@girder/core/templates/widgets/newAssetstore.pug';
 
-import 'bootstrap/js/collapse';
-import 'bootstrap/js/transition';
+import '@girder/core/vendor/bootstrap/js/collapse';
+import '@girder/core/vendor/bootstrap/js/transition';
 
 import '@girder/core/utilities/jquery/girderEnable';
 
